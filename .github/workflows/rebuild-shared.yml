@@ -1,0 +1,28 @@
+name: Request shared games build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  request-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request the shared build on main
+        env:
+          GH_TOKEN: ${{ secrets.SHARED_BUILD_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::warning::No build requested. Set SHARED_BUILD_DISPATCH_TOKEN in StepLab Actions secrets, then run this workflow again."
+            echo 'Build skipped. Add `SHARED_BUILD_DISPATCH_TOKEN` to Actions secrets and select **Run workflow** on **main**.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api --method POST --silent \
+            repos/Alexc99xd/Discrillion/actions/workflows/shared-games.yml/dispatches \
+            -f ref=main
+          echo 'Shared build requested. The shared workflow tests and publishes the image before requesting a Render deploy.' >> "$GITHUB_STEP_SUMMARY"
