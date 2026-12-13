@@ -1,0 +1,653 @@
+import { NoteMark, ArrowIcon, ShockStrip } from './Notes'
+import { useEffect, useMemo, useRef, useState, memo } from 'react'
+import {
+  Chart,
+  Options,
+  technique,
+  feet,
+  formatTime,
+  measure,
+  clamp,
+  totalBeats,
+  clock,
+  dirs,
+} from './chart'
+import { Row, current, solve, pace } from './solver'
+import { Stage, Highway } from './Stage'
+import {
+  ArrowUp,
+  ArrowDown,
+  ChevronDown,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Grid3X3,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+  Repeat2,
+  BookmarkPlus,
+  ChartNoAxesColumn,
+  ChevronLeft,
+  ChevronRight,
+  SquarePen,
+} from 'lucide-react'
+
+export type Range = { start: number; end: number }
+export type Playback = {
+  c: Chart
+  rows: Row[]
+  time: number
+  playing: boolean
+  seek: (t: number) => void
+  toggle: () => void
+  step: (n: number) => void
+  speed: number
+  setSpeed: (x: number) => void
+  reverse: boolean
+  flip: () => void
+  loop: Range | null
+  onLoop: () => void
+  sound: boolean
+  audio: () => void
+  labels: boolean
+  zoom: number
+  setZoom: (n: number) => void
+  opts: Options
+  timer: ReturnType<typeof clock>
+}
+function Timeline({ c, time, timer, seek, loop }: Playback) {
+  const b = timer.at(time).beat
+  return (
+    <div className="timeline">
+      <div className="rail">
+        <div className="progress" style={{ width: (time / timer.duration) * 100 + '%' }} />
+        {loop && (
+          <i
+            style={{
+              left: (timer.time(loop.start) / timer.duration) * 100 + '%',
+              width: ((timer.time(loop.end) - timer.time(loop.start)) / timer.duration) * 100 + '%',
+            }}
+          />
+        )}
+        {c.events.map((e, i) => (
+          <span
+            key={i}
+            title={e.bpm ? e.bpm + ' BPM' : e.stop + 's stop'}
+            style={{ left: (timer.time(e.beat) / timer.duration) * 100 + '%' }}
+          />
+        ))}
+        <b style={{ left: (time / timer.duration) * 100 + '%' }} />
+      </div>
+      <input
+        type="range"
+        aria-label="Seek replay"
+        value={time}
+        min={0}
+        max={timer.duration}
+        step="any"
+        aria-valuetext={'Measure ' + measure(c, b) + ' at ' + formatTime(time)}
+        onChange={(e) => seek(+e.target.value)}
+      />
+    </div>
+  )
+}
+export function Player(p: Playback) {
+  const {
+    c,
+    rows,
+    time,
+    timer,
+    seek,
+    toggle,
+    playing,
+    step,
+    sound,
+    audio,
+    speed,
+    setSpeed,
+    reverse,
+    flip,
+    onLoop,
+    loop,
+    labels,
+    zoom,
+  } = p
+  const { beat, bpm, stopped } = timer.at(time)
+  const ref = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const f = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', f)
+    return () => document.removeEventListener('fullscreenchange', f)
+  }, [])
+  return (
+    <div className={'player' + (full ? ' full' : '')} ref={ref}>
+      <div className="screens">
+        <Stage fun={p.opts.fun} rows={rows} time={time} beat={beat} />
+        <Highway
+          c={c}
+          rows={rows}
+          time={time}
+          beat={beat}
+          reverse={reverse}
+          labels={labels}
+          zoom={zoom}
+          onSeek={(b) => seek(timer.time(b))}
+        />
+        {rows[0]?.time > time + 1.5 && (
+          <button className="skipintro" onClick={() => seek(Math.max(0, rows[0].time - 1))}>
+            Skip intro
+            <SkipForward />
+          </button>
+        )}
+        {stopped && <span className="stopped">STOP</span>}
+      </div>
+      <div className="controls">
+        <Timeline {...p} />
+        <div className="controlrow">
+          <div className="transport">
+            <button
+              title="Back to start (Home)"
+              aria-label="Back to start"
+              className="icon restart"
+              onClick={() => seek(0)}
+            >
+              <RotateCcw />
+            </button>
+            <button
+              title="Previous step (←)"
+              aria-label="Previous step"
+              className="icon"
+              onClick={() => step(-1)}
+            >
+              <SkipBack fill="currentColor" />
+            </button>
+            <button
+              title={playing ? 'Pause (Space)' : 'Play (Space)'}
+              aria-label={playing ? 'Pause' : 'Play'}
+              className="mainplay"
+              onClick={toggle}
+            >
+              {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+            </button>
+            <button
+              title="Next step (→)"
+              aria-label="Next step"
+              className="icon"
+              onClick={() => step(1)}
+            >
+              <SkipForward fill="currentColor" />
+            </button>
+            <span className="times">
+              {formatTime(time)} <em>/</em> <span>{formatTime(timer.duration)}</span>
+            </span>
+            <button
+              title={sound ? 'Mute step sounds' : 'Enable step sounds'}
+              aria-label="Step sounds"
+              className={'icon sound' + (sound ? ' on' : '')}
+              onClick={audio}
+            >
+              {sound ? <Volume2 /> : <VolumeX />}
+            </button>
+          </div>
+          <div className="modes">
+            <div className="selectlike scrollChoice" title="Scroll speed · note spacing">
+              <span>Scroll speed</span> {zoom.toFixed(2)}× <ChevronDown />
+              <select
+                aria-label="Scroll speed"
+                value={zoom}
+                onChange={(e) => p.setZoom(+e.target.value)}
+              >
+                {Array.from({ length: 200 }, (_, i) => (i + 1) / 20).map((x) => (
+                  <option value={x} key={x}>
+                    {x.toFixed(2)}×
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="selectlike" title="Playback speed">
+              <span>{Number.isInteger(speed) ? speed.toFixed(1) : speed}×</span>
+              <ChevronDown />
+              <select
+                aria-label="Playback speed"
+                value={speed}
+                onChange={(e) => setSpeed(+e.target.value)}
+              >
+                {[0.25, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2].map((x) => (
+                  <option key={x} value={x}>
+                    {x}×
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button className={loop ? 'on' : ''} onClick={onLoop} title="Loop measures">
+              <Repeat2 />{' '}
+              {loop ? 'M' + measure(c, loop.start) + '–' + measure(c, loop.end - 0.01) : 'Loop'}
+            </button>
+            <button onClick={flip} title="Switch scroll direction">
+              {reverse ? <ArrowDown /> : <ArrowUp />}
+              {reverse ? 'Downscroll' : 'Upscroll'}
+            </button>
+            <button
+              className="icon expand"
+              aria-label="Toggle fullscreen"
+              onClick={() =>
+                document.fullscreenElement ? document.exitFullscreen() : ref.current?.requestFullscreen()
+              }
+            >
+              {full ? <Minimize /> : <Maximize />}
+            </button>
+          </div>
+        </div>
+      </div>
+      {full && (
+        <div className="statusFull">
+          M{measure(c, beat)} · {bpm} BPM
+        </div>
+      )}
+    </div>
+  )
+}
+export const hint: Record<string, string> = {
+  Spin: 'No bar · Turn through the four panels and finish facing forward.',
+  Crossunder: 'Keep one foot on Up. Pass the other behind it to the opposite side.',
+  Crossover: 'Let the moving foot cross to the opposite side. Keep the other foot planted.',
+  Scoobie: 'Cross both feet briefly, then step out through the next vertical panel.',
+  'Double step': 'Hit two steps in a row with the same foot, L then L or R then R.',
+  Hold: 'Keep pressure on the striped panel through the tail.',
+  Jack: 'Tap the same panel again with the same foot.',
+  Jump: 'Land both notes together.',
+  Bracket: 'Use heel and toe on the two adjacent panels.',
+  'Foot switch': 'Change feet on the same panel.',
+  'Freeze-switch': 'Lift off the hold and re-press it with the other foot at each mint cue.',
+  'Ghost step': 'Tap the purple arrow to keep time. This step is optional.',
+  Shock: 'Clear all four arrows. Bring both feet to the center until the shock passes.',
+  Reset: 'Recenter the free foot to avoid turning away from the bar.',
+  Alternate: 'Keep alternating feet and aim for the inner edges of the panels.',
+}
+export function sectionInfo(rows: Row[], start: number, end: number) {
+  const section = rows.filter((r) => r.beat >= start && r.beat < end)
+  const tag =
+    [
+      'Spin',
+      'Shock',
+      'Freeze-switch',
+      'Foot switch',
+      'Bracket',
+      'Scoobie',
+      'Crossunder',
+      'Crossover',
+      'Double step',
+      'Ghost step',
+      'Reset',
+      'Jump',
+      'Hold',
+      'Jack',
+    ].find((t) => section.some((r) => r.tags.includes(t))) || 'Alternate'
+  return { tag, effort: Math.max(0, ...section.map((r) => r.effort)), section }
+}
+const Comparisons = memo(function Comparisons({
+  c,
+  m,
+  opts,
+  rows,
+}: {
+  c: Chart
+  m: number
+  opts: Options
+  rows: Row[]
+}) {
+  const alternatives = useMemo(
+    () =>
+      (['Balanced', 'Double step', 'Least foot strain'] as const).map((strategy) => ({
+        label: strategy,
+        rows:
+          !c.strategies && strategy === opts.strategy
+            ? rows
+            : solve({ ...c, strategies: undefined }, { ...opts, strategy }),
+      })),
+    [c, opts, rows],
+  )
+  const totals = useMemo(
+    () =>
+      [
+        'Crossover',
+        'Crossunder',
+        'Foot switch',
+        'Scoobie',
+        'Double step',
+        'Freeze-switch',
+        'Jump',
+        'Bracket',
+        'Shock',
+        'Ghost step',
+        'Spin',
+      ].map((label) => {
+        const hits = rows.filter(
+          (r) => r.tags.includes(label) && (label !== 'Spin' || Math.abs(r.spin ?? 0) === 360),
+        )
+        return { label, hits }
+      }),
+    [rows],
+  )
+  const at = (r: Row) => r.beat >= 4 * m && r.beat < 4 * m + 4
+  const selected = technique(c.strategies?.[m] ?? opts.strategy)
+  const metrics = alternatives.map((route) => {
+    const s = (route.label === selected ? rows : route.rows).filter(at)
+    const sum = (f: (r: Row) => number) => s.reduce((a, r) => a + f(r), 0)
+    return {
+      label: route.label,
+      doubles: s.filter((r) => r.tags.includes('Double step')).length,
+      effort: sum((r) => r.effort) / (s.length || 1),
+      left: sum((r) => r.travel[0]),
+      right: sum((r) => r.travel[1]),
+    }
+  })
+  const section = rows.filter(at)
+  const tempo = clock(c)
+  const rates = Array.from(new Set(section.map((r) => tempo.at(r.time).bpm)))
+  const maxRate = Math.max(
+    0,
+    ...section
+      .filter((r) => !r.tags.includes('Jack') && !r.tags.includes('Foot switch'))
+      .map((r) => r.rate ?? 0),
+  )
+  const score = pace(30 / maxRate, opts.threshold)
+  return (
+    <div className="compare">
+      {!!section.length && (
+        <>
+          <div className="line spread">
+            <strong>
+              Route comparison <span>· {rates.join(' → ')} BPM</span>
+            </strong>
+            {maxRate > 0 && (
+              <span className={score.fast ? 'warntext' : 'canDouble'}>
+                {score.fast
+                  ? 'Too fast to double step · Favor alternating feet.'
+                  : score.rate === (opts.threshold ?? 200)
+                    ? 'Equal effort at your threshold.'
+                    : 'A double step is also an option here.'}
+              </span>
+            )}
+          </div>
+          {maxRate > 0 && (
+            <p className="pace">
+              Fastest interval · {Math.round(30000 / maxRate)} ms · equivalent to eighth notes at{' '}
+              {score.rate} BPM &nbsp; <strong>Double step {score.double}/10</strong> · Crossover{' '}
+              {score.cross}/10 · Crossunder {score.under}/10
+            </p>
+          )}
+          <div className="comparegrid">
+            {metrics.map(({ label, effort, left, right, doubles }) => (
+              <div key={label} className={label === selected ? 'chosen' : ''}>
+                <div className="line spread">
+                  <strong>{label}</strong>
+                  <b>
+                    {effort.toFixed(1)}
+                    <small>/10</small>
+                  </b>
+                </div>
+                <div className="gauge">
+                  <i style={{ width: effort * 10 + '%' }} />
+                </div>
+                <div className="line spread">
+                  <span>
+                    <b style={{ color: feet.L }}>L</b> {left.toFixed(1)} &nbsp;{' '}
+                    <b style={{ color: feet.R }}>R</b> {right.toFixed(1)}
+                  </span>
+                  <span>
+                    {doubles} {doubles === 1 ? 'double' : 'doubles'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p>
+            Average effort per action at song tempo · L and R show travel in panel widths. Each route
+            keeps your foot locks and favors alternating above {opts.threshold ?? 200} BPM in eighth
+            notes.
+          </p>
+        </>
+      )}
+      <div className="techCounts">
+        <strong>Technique counts</strong>
+        <span>Measure / song</span>
+        {totals
+          .filter((v, i) => i < 6 || v.hits.length)
+          .map(({ label, hits }) => (
+            <div key={label}>
+              {label} <b>{hits.filter(at).length}</b> / {hits.length}
+            </div>
+          ))}
+      </div>
+    </div>
+  )
+})
+const MeasureStrip = memo(function MeasureStrip({
+  rows,
+  j,
+  reverse,
+  joined = false,
+}: {
+  rows: Row[]
+  j: number
+  reverse: boolean
+  joined?: boolean
+}) {
+  const y = (b: number) => (reverse ? 154 - (b - j * 4) * 35 : 12 + (b - j * 4) * 35)
+  const selected = rows.filter(
+    (r) => r.beat < (j + 1) * 4 && (r.beat >= j * 4 || r.hits.some((h) => h.end && h.end > j * 4)),
+  )
+  const hits = selected.flatMap((r) => r.hits)
+  return (
+    <svg
+      viewBox={joined ? (reverse ? '0 14 98 140' : '0 12 98 140') : '0 0 98 166'}
+      aria-label={reverse ? 'Downscroll measure' : 'Upscroll measure'}
+    >
+      {[0, 1, 2, 3, 4].map((v) => (
+        <line
+          key={v}
+          x1="0"
+          x2="98"
+          y1={y(j * 4 + v)}
+          y2={y(j * 4 + v)}
+          stroke={v ? '#2e3040' : '#676788'}
+        />
+      ))}
+      {hits.map(
+        (n) =>
+          n.end &&
+          !n.cue && (
+            <rect
+              key={n.beat + ':' + n.lane}
+              x={7 + 24 * n.lane}
+              width="11"
+              y={Math.min(y(Math.max(j * 4, n.beat)), y(Math.min(j * 4 + 4, n.end)))}
+              height={Math.max(5, (Math.min(j * 4 + 4, n.end) - Math.max(j * 4, n.beat)) * 35)}
+              fill="#77bb7e"
+            />
+          ),
+      )}
+      {selected.map(
+        (r) =>
+          r.shock && (
+            <g key={r.beat} transform={'translate(49 ' + y(r.beat) + ')'}>
+              <ShockStrip width={94} />
+            </g>
+          ),
+      )}
+      {hits
+        .filter((n) => n.beat >= j * 4)
+        .map((n) => (
+          <g
+            key={n.beat + ':' + n.lane}
+            transform={'translate(' + (13 + 24 * n.lane) + ' ' + y(n.beat) + ')'}
+          >
+            <NoteMark lane={n.lane} beat={n.beat} cue={n.cue} size={17} />
+          </g>
+        ))}
+    </svg>
+  )
+})
+export function Overview({ p, save, edit }: { p: Playback; save: () => void; edit: () => void }) {
+  const { c, rows, time, timer, seek } = p,
+    beat = timer.at(time).beat
+  const length = totalBeats(c),
+    m = Math.min(length / 4 - 1, Math.floor(beat / 4))
+  const ref = useRef<HTMLDivElement>(null)
+  const [all, setAll] = useState(false)
+  const [offset, setOffset] = useState<number | null>(null)
+  const [width, setWidth] = useState(1000)
+  useEffect(() => {
+    const obs = new ResizeObserver((entries) => setWidth(entries[0].contentRect.width))
+    obs.observe(ref.current!)
+    return () => obs.disconnect()
+  }, [])
+  const count = Math.min(length / 4, Math.max(3, Math.floor(width / 106)))
+  const first = clamp(offset ?? m - Math.floor(count / 3), 0, length / 4 - count)
+  const { tag, effort, section } = sectionInfo(rows, m * 4, m * 4 + 4)
+  const now = rows[current(rows, time)]
+  useEffect(() => setOffset(null), [m, c.id])
+  function skip(b: number) {
+    seek(timer.time(b))
+  }
+  return (
+    <section className="overview card">
+      <div className="line spread">
+        <div className="line title">
+          <ChartNoAxesColumn />
+          <h2>Chart overview</h2>
+          <span className="count">
+            Measure {c.first + m} <em>/</em> {c.first + length / 4 - 1}
+          </span>
+        </div>
+        <div className="line tight">
+          <button onClick={save}>
+            <BookmarkPlus /> Save to deck
+          </button>
+          <button
+            title={all ? 'Compact view' : 'View full chart'}
+            className={'icon' + (all ? ' on' : '')}
+            aria-label="View full chart"
+            aria-pressed={all}
+            onClick={() => {
+              if (p.playing && !all) p.toggle()
+              setAll(!all)
+            }}
+          >
+            <Grid3X3 />
+          </button>
+          <button
+            title="Previous measures"
+            aria-label="Previous measures"
+            className="icon"
+            disabled={first === 0}
+            onClick={() => setOffset(first - count)}
+          >
+            <ChevronLeft />
+          </button>
+          <button
+            title="Next measures"
+            aria-label="Next measures"
+            className="icon"
+            disabled={first + count === length / 4}
+            onClick={() => setOffset(first + count)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+      <div className="mini vertical" ref={ref}>
+        {Array.from({ length: count }, (_, i) => i + first).map((j) => (
+          <button
+            key={j}
+            title={'Seek to measure ' + (j + c.first)}
+            className={j === m ? 'active' : ''}
+            onClick={() => skip(j * 4)}
+          >
+            <span>{c.first + j}</span>
+            <MeasureStrip rows={rows} j={j} reverse={p.reverse} />
+            {m === j && (
+              <i
+                style={{
+                  top: (p.reverse ? 154 - (beat - j * 4) * 35 : 12 + (beat - j * 4) * 35) + 22 + 'px',
+                }}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+      {all && (
+        <>
+          <p className="readOrder">
+            {p.reverse
+              ? 'Downscroll · Read each column from bottom to top.'
+              : 'Upscroll · Read each column from top to bottom.'}{' '}
+            Select a measure to practice it.
+          </p>
+          <div className={'fullChart' + (p.reverse ? ' down' : '')}>
+            {Array.from({ length: Math.ceil(length / 20) }, (_, col) => (
+              <div key={col} className="measureColumn">
+                {Array.from({ length: Math.min(5, length / 4 - col * 5) }, (_, k) => {
+                  const i = col * 5 + k
+                  return (
+                    <button
+                      className={i === m ? 'selected' : ''}
+                      key={i}
+                      onClick={() => {
+                        setAll(false)
+                        skip(i * 4)
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      aria-label={'Jump to measure ' + (c.first + i)}
+                    >
+                      <span>{c.first + i}</span>
+                      <MeasureStrip rows={rows} j={i} reverse={p.reverse} joined />
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="analysis">
+        <div>
+          <strong>{section.length ? tag : 'Rest'}</strong>
+          {!!effort && <span className="count">Effort {effort}/10</span>}
+          <p>{now?.issue || (section.length ? hint[tag] : 'No steps in this measure.')}</p>
+          {section.some((r) => r.tags.includes('Ghost step')) && tag !== 'Ghost step' && (
+            <p className="ghostText">Purple · Ghost step</p>
+          )}
+        </div>
+        <div className="steps">
+          {section.map((r) => (
+            <button key={r.beat} className={now === r ? 'current' : ''} onClick={() => skip(r.beat)}>
+              {r.shock && (
+                <span className="electric">
+                  ⚡<small>Shock</small>
+                </span>
+              )}
+              {r.hits.map((n) => (
+                <span key={n.lane} title={n.foot + ' foot on ' + dirs[n.lane]}>
+                  <ArrowIcon lane={n.lane} beat={n.beat} cue={n.cue} size={25} />
+                  <small style={{ color: feet[n.foot] }}>{n.foot}</small>
+                </span>
+              ))}
+            </button>
+          ))}
+        </div>
+        <button onClick={edit}>
+          <SquarePen />
+          Edit steps
+        </button>
+      </div>
+      <Comparisons c={c} m={m} rows={rows} opts={p.opts} />
+    </section>
+  )
+}

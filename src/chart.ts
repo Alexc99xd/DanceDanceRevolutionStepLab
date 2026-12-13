@@ -1,0 +1,96 @@
+export type Note = { beat: number; lane: number; end?: number; foot?: Foot; rehit?: boolean }
+export type Timing = { beat: number; bpm?: number; stop?: number }
+export type Chart = {
+  id: string
+  title: string
+  artist: string
+  level: string
+  first: number
+  notes: Note[]
+  bpm: number
+  events: Timing[]
+  source: string
+  warnings?: string[]
+  strategies?: Record<number, Preferences>
+}
+export type Foot = 'L' | 'R'
+export type Strategy = 'Balanced' | 'Double step' | 'Least foot strain'
+export type Preferences = Strategy
+// Preserve routes saved with the earlier single or multi-choice control.
+export function technique(value: unknown): Strategy {
+  const list = Array.isArray(value) ? value : [value]
+  return list.includes('Double step') || list.includes('Double steps')
+    ? 'Double step'
+    : list.includes('Least foot strain') || list.includes('Crossovers') || list.includes('Scoobies')
+      ? 'Least foot strain'
+      : 'Balanced'
+}
+export type Options = {
+  strategy: Strategy
+  brackets: boolean
+  regrip: boolean
+  ghosts?: boolean
+  threshold?: number
+  fun?: boolean
+}
+export const defaultOptions: Options = {
+  strategy: 'Balanced',
+  brackets: false,
+  regrip: true,
+  threshold: 200,
+}
+export const dirs = ['Left', 'Down', 'Up', 'Right', 'Shock']
+export const feet = { L: '#45edf0', R: '#ff68b0' }
+export const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
+export const snap = (n: number) => Math.round(n * 48) / 48
+export const quant = (beat: number) => {
+  const i = Math.round(beat * 48)
+  return i % 48 === 0 ? 0 : i % 24 === 0 ? 1 : i % 12 === 0 ? 2 : 3
+}
+export const formatTime = (s: number) =>
+  Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+export const measure = (c: Chart, b: number) => Math.floor((b + 0.00001) / 4) + c.first
+export const lastBeat = (c: Chart) => Math.max(...c.notes.map((n) => n.end ?? n.beat), 0)
+export const totalBeats = (c: Chart) => 4 * (Math.floor(lastBeat(c) / 4) + 1)
+export function clock(c: Chart) {
+  // The head on a stopped beat is played on arrival. The following interval starts on release.
+  const segments = [{ beat: 0, time: 0, bpm: c.bpm, stop: 0 }]
+  for (const e of [...c.events].sort((a, b) => a.beat - b.beat)) {
+    const p = segments.at(-1)!
+    if (e.beat < 0) continue
+    if (e.beat === p.beat) {
+      p.bpm = e.bpm || p.bpm
+      p.stop += e.stop || 0
+    } else
+      segments.push({
+        beat: e.beat,
+        time: p.time + p.stop + ((e.beat - p.beat) * 60) / p.bpm,
+        bpm: e.bpm || p.bpm,
+        stop: e.stop || 0,
+      })
+  }
+  function time(beat: number) {
+    let i = segments.length - 1
+    while (i > 0 && segments[i].beat > beat) i--
+    const p = segments[i]
+    return p.time + (beat > p.beat ? p.stop : 0) + ((beat - p.beat) * 60) / p.bpm
+  }
+  function at(t: number) {
+    let i = segments.length - 1
+    while (i > 0 && segments[i].time > t) i--
+    const p = segments[i]
+    return {
+      beat: p.beat + (Math.max(0, t - p.time - p.stop) * p.bpm) / 60,
+      bpm: p.bpm,
+      stopped: t < p.time + p.stop,
+    }
+  }
+  return { time, at, duration: time(totalBeats(c)), segments }
+}
+export function sorted(notes: Note[]) {
+  return [...notes].sort((a, b) => a.beat - b.beat || a.lane - b.lane)
+}
+export const startOf = (c: Chart, m: number) => (m - c.first) * 4
+export function countRows(notes: Note[]) {
+  return new Set(notes.map((n) => n.beat)).size
+}

@@ -1,0 +1,34 @@
+{
+  "name": "steplab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "start": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build --base=./",
+    "test": "tsx --test tests/core.test.ts",
+    "samples": "tsx scripts/samples.ts",
+    "test:browser": "npm run build && node tests/browser.mjs",
+    "format": "prettier --write src/*.ts src/*.tsx src/*.css tests scripts"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "lucide-react": "0.468.0",
+    "@fontsource-variable/inter": "5.2.5",
+    "@fontsource-variable/space-grotesk": "5.2.5"
+  },
+  "devDependencies": {
+    "@types/node": "20.17.30",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "playwright": "1.51.1",
+    "pngjs": "7.0.0",
+    "prettier": "3.5.3",
+    "tsx": "4.19.3",
+    "typescript": "5.7.3",
+    "vite": "5.4.21"
+  }
+}

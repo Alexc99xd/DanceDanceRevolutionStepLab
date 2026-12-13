@@ -1,0 +1,311 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Chart, clock, countRows, defaultOptions, quant, totalBeats, technique } from '../src/chart'
+import { entryRisk, frame, solve, pace } from '../src/solver'
+import { parseImage } from '../src/reader'
+import charts from '../src/samples.json'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PNG } from 'pngjs'
+
+function phrase(s: string, bpm = 200): Chart {
+  return {
+    id: 'test',
+    source: 'test',
+    title: 'test',
+    artist: '',
+    level: '',
+    bpm,
+    first: 1,
+    events: [],
+    notes: [...s].map((c, i) => ({ lane: 'LDUR'.indexOf(c), beat: i / 2 })),
+  }
+}
+const route = (c: Chart) =>
+  solve(c)
+    .map((r) => r.hits[0].foot)
+    .join('')
+test('subdivision palette includes triplets and 32nds', () => {
+  assert.deepEqual([0, 1, 1 / 2, 1 / 4, 3 / 4, 1 / 3, 1 / 8, 1 / 6].map(quant), [0, 0, 1, 2, 2, 3, 3, 3])
+})
+test('stop is on the incoming beat and the change controls the next interval', () => {
+  const c = phrase('LDUR', 120)
+  c.events = [
+    { beat: 2, bpm: 60 },
+    { beat: 2, stop: 1.5 },
+    { beat: 3, bpm: 240 },
+  ]
+  const t = clock(c)
+  assert.equal(t.time(2), 1)
+  assert.deepEqual(t.at(2.4), { beat: 2, bpm: 60, stopped: true })
+  assert.equal(t.time(3), 3.5)
+  assert.equal(t.time(4), 3.75)
+  for (let i = 0; i < 200; i++) assert.ok(Math.abs(t.at(t.time(i / 48)).beat - i / 48) < 1e-8)
+})
+test('the solver looks ahead and can change its entry to avoid turning through the back', () => {
+  const c = phrase('DLUR')
+  assert.equal(route(c), 'RLRL')
+  assert.equal(entryRisk(solve(c)), 3)
+  c.notes[0].foot = 'L'
+  assert.equal(route(c)[0], 'L')
+  assert.ok(solve(c).some((r) => r.tags.includes('Double step')))
+})
+test('both mirrored scoobies alternate at speed, a slow run can double step', () => {
+  assert.equal(route(phrase('LDRLUR')), 'LRLRLR')
+  assert.equal(route(phrase('RDLRUL')), 'RLRLRL')
+  assert.ok(solve(phrase('LDRLUR')).some((r) => r.tags.includes('Scoobie')))
+  assert.ok(solve(phrase('LDRLUR', 70)).some((r) => r.tags.includes('Double step')))
+})
+test('hold locks its foot, also after scrubbing', () => {
+  const c = phrase('LURD')
+  c.notes[0].end = 3
+  c.notes[0].foot = 'L'
+  const rows = solve(c, { ...defaultOptions, regrip: false })
+  for (const r of rows) {
+    assert.deepEqual(r.pos[0], [0])
+    assert.deepEqual(frame(rows, r.time, r.beat)[0].lanes, [0])
+  }
+})
+test('brackets require opt-in and adjacent arrows', () => {
+  const c = phrase('LU')
+  c.notes[1].beat = 0
+  assert.equal(new Set(solve(c)[0].hits.map((h) => h.foot)).size, 2)
+  for (const n of c.notes) n.foot = 'L'
+  assert.ok(solve(c)[0].issue)
+  assert.ok(solve(c, { ...defaultOptions, brackets: true })[0].tags.includes('Bracket'))
+  c.notes[1].lane = 3
+  assert.ok(solve(c, { ...defaultOptions, brackets: true })[0].issue)
+})
+test('all sample routes cover each arrow exactly once and use valid frames', () => {
+  for (const c of charts as Chart[]) {
+    const rows = solve(c)
+    const scored = rows.flatMap((r) =>
+      r.shock
+        ? [{ beat: r.beat, lane: 4 }]
+        : r.hits.filter((h) => !h.cue).map((h) => ({ beat: h.beat, lane: h.lane })),
+    )
+    assert.deepEqual(
+      scored,
+      c.notes.map(({ beat, lane }) => ({ beat, lane })),
+    )
+    assert.equal(countRows(scored), countRows(c.notes))
+    assert.ok(rows.every((r) => r.travel.every(Number.isFinite)))
+    assert.ok(rows.every((r, i) => r.effort > 0 && r.effort <= 10 && (!i || r.time > rows[i - 1].time)))
+    assert.ok(clock(c).duration > rows.at(-1)!.time)
+    assert.equal(totalBeats(c) % 4, 0)
+  }
+})
+test('unknown image fails visibly instead of creating demo notes', () => {
+  assert.throws(() => parseImage({ width: 32, height: 32, data: new Uint8Array(4096) }), /four-panel/)
+})
+
+const imagePath = process.env.CHART_IMAGES || join(process.env.USERPROFILE ?? '.', 'Desktop', 'ddr')
+test(
+  'original exports including the long strip and both themes',
+  { skip: !existsSync(imagePath) },
+  () => {
+    const files = readdirSync(imagePath).filter((p) => p.endsWith('.png'))
+    const expected: Record<string, number[]> = {
+      '5646': [596, 159, 9],
+      '5647': [422, 185, 2],
+      '5648': [426, 200, 3],
+      '5649': [733, 160, 5],
+      '5650': [370, 200, 7],
+      '5651': [525, 180, 5],
+      '5652': [721, 190, 9],
+      '5653': [473, 165, 4],
+      '5655': [607, 160, 9],
+      '5657': [324, 177, 9],
+      '5658': [872, 191, 12],
+      '5659': [950, 236, 7],
+      '5660': [503, 192, 2],
+      '5661': [546, 400, 2],
+      '5662': [712, 180, 5],
+      '5663': [622, 175, 5],
+      '5664': [708, 153, 5],
+      '5665': [686, 180, 3],
+    }
+    for (const [id, wanted] of Object.entries(expected)) {
+      const c = parseImage(PNG.sync.read(readFileSync(join(imagePath, 'IMG_' + id + '.png'))))
+      assert.deepEqual([countRows(c.notes), c.bpm, c.first], wanted)
+      assert.equal(
+        c.notes.filter((n) => n.lane === 4).length,
+        id === '5653' ? 37 : id === '5657' ? 46 : 0,
+      )
+      if (id === '5652')
+        assert.deepEqual(c.events, [
+          { beat: 64, bpm: 95 },
+          { beat: 112, bpm: 190 },
+        ])
+      if (id === '5646')
+        assert.deepEqual(c.events, [
+          { beat: 32, stop: 0 },
+          { beat: 281, stop: 0 },
+        ])
+    }
+    for (const prefix of ['109P', '0bq9', '6bid', 'bIlq', '606b', '8D0O']) {
+      const c = parseImage(
+        PNG.sync.read(readFileSync(join(imagePath, files.find((f) => f.startsWith(prefix))!))),
+      )
+      assert.equal(c.source, '3icecream')
+      assert.equal(c.bpm, 0)
+      assert.ok(c.notes.length > 500)
+      assert.ok(c.notes.some((n) => n.end))
+      if (prefix === '109P') {
+        const image = PNG.sync.read(
+          readFileSync(join(imagePath, files.find((f) => f.startsWith(prefix))!)),
+        )
+        // Add a cyan 3icecream shock in the empty first bar. The
+        // blue change line later in the chart must remain a tempo event.
+        const w = 32,
+          x0 = 16,
+          y0 = 48
+        for (let dy = -10; dy <= 10; dy++)
+          for (let x = x0 + 2 + Math.abs(dy); x < x0 + 4 * w - 2 - Math.abs(dy); x++) {
+            image.data.set([24, 225, 245, 255], ((y0 + dy) * image.width + x) * 4)
+          }
+        const hazard = parseImage(image)
+        assert.deepEqual(
+          hazard.notes.filter((n) => n.lane === 4),
+          [{ beat: 0, lane: 4 }],
+        )
+        assert.deepEqual(hazard.events, c.events)
+        const sample = charts.find((a) => a.id === '5651')!
+        // Both independently exported Healing-D-Vision charts should agree.
+        assert.deepEqual(
+          c.notes.map((n) => [n.lane, Math.round((n.beat - 20) * 48)]),
+          sample.notes.map((n) => [n.lane, Math.round(n.beat * 48)]),
+        )
+      }
+    }
+  },
+)
+test('Wadatsumi re-presses are performed by the opposite foot, with independent scored taps', () => {
+  const c = charts.find((c) => c.id === '5646')! as Chart
+  const rows = solve(c)
+  for (const [beat, lane] of [
+    [265, 2],
+    [269, 1],
+  ]) {
+    const part = rows.filter((r) => r.beat >= beat && r.beat < beat + 3)
+    assert.deepEqual(
+      part.map((r) => r.hits[0].foot + r.hits[0].lane),
+      ['R' + lane, 'L0', 'R3', 'L' + lane, 'R3', 'L0', 'R' + lane, 'L0', 'R3'],
+    )
+    assert.deepEqual(
+      part.filter((r) => r.hits[0].cue === 'transfer').map((r) => r.beat),
+      [beat + 1, beat + 2],
+    )
+    for (const r of part) {
+      const h = r.hits[0],
+        i = h.foot === 'L' ? 0 : 1
+      const poses = frame(rows, r.time, r.beat)
+      assert.deepEqual(poses[i].lanes, [h.lane])
+      assert.ok(poses[i].hit > 0.99)
+      if (h.cue) assert.ok(!poses[1 - i].lanes.includes(h.lane))
+    }
+  }
+  assert.ok(!solve(c, { ...defaultOptions, regrip: false }).some((r) => r.hits.some((h) => h.cue)))
+})
+test('pinning two hits to one foot is a double step, switching feet on one panel is a foot switch', () => {
+  const c = phrase('LLDRR', 120)
+  c.notes.forEach((n, i) => (n.foot = i === 3 ? 'R' : 'L'))
+  const rows = solve(c)
+  assert.ok(rows[1].tags.includes('Double step') && rows[1].tags.includes('Jack'))
+  assert.ok(rows[2].tags.includes('Double step'))
+  assert.ok(rows[4].tags.includes('Foot switch') && !rows[4].tags.includes('Double step'))
+  assert.ok(!rows.some((r) => r.tags.includes('Switch')))
+  assert.equal(route(phrase('LL', 100)), 'LL')
+  assert.equal(route(phrase('LDUR', 200)), 'LRLR')
+  assert.equal(technique(['Crossovers', 'Double steps']), 'Double step')
+})
+test('Bi alternates on rapid jacks, Butterfly Twist switches and Horatio clears all arrows', () => {
+  const bi = solve(charts.find((c) => c.id === 'bi')! as Chart)
+  assert.ok(
+    bi.filter((r) => r.beat >= 222 && r.beat < 224 && r.tags.includes('Foot switch')).length >= 7,
+  )
+  const twist = solve(charts.find((c) => c.id === '5655')! as Chart)
+  assert.ok(twist.some((r) => r.tags.includes('Foot switch')))
+  const horatio = solve(charts.find((c) => c.id === '5653')! as Chart)
+  assert.equal(horatio.filter((r) => r.shock).length, 37)
+  for (const r of horatio.filter((r) => r.shock)) {
+    assert.deepEqual(r.hits, [])
+    assert.ok(frame(horatio, r.time, r.beat).every((p) => p.hit === 0 && p.lanes[0] >= 4))
+  }
+})
+test('ghost taps are opt-in, preserve scored notes, alternate and avoid stops', () => {
+  const c = phrase('LL', 110)
+  c.notes[1].beat = 1
+  c.notes.forEach((n) => (n.foot = 'L'))
+  const opt = { ...defaultOptions, ghosts: true }
+  assert.equal(solve(c).length, 2)
+  const rows = solve(c, opt)
+  assert.equal(rows[1].hits[0].cue, 'ghost')
+  assert.equal(rows[1].hits[0].foot, 'R')
+  assert.equal(rows[1].beat, 0.5)
+  assert.equal(c.notes.length, 2)
+  c.events = [{ beat: 0, stop: 1 }]
+  assert.equal(solve(c, opt).length, 2)
+})
+test('effort responds to time and actual distance, and crossed feet turn independently', () => {
+  const slow = phrase('LD', 80)
+  for (const n of slow.notes) n.foot = 'L'
+  const fast = { ...slow, bpm: 220 }
+  const a = solve(slow),
+    b = solve(fast)
+  assert.ok(a[1].effort < b[1].effort)
+  assert.deepEqual(b[1].travel, [Math.SQRT2, 0])
+  const rows = solve(phrase('LDRLUR'))
+  const cross = rows.find((r) => r.tags.includes('Scoobie'))!
+  const shoes = frame(rows, cross.time, cross.beat)
+  assert.ok(shoes.every((p) => Math.abs(p.angle) > 30))
+  assert.ok(Math.abs(shoes[0].angle - shoes[1].angle) > 8)
+})
+test('red to blue is even at 200 and a full-beat break halves the equivalent speed', () => {
+  const even = pace(0.15)
+  assert.equal(even.double, even.cross)
+  assert.equal(even.rate, 200)
+  assert.equal(pace(0.3).rate, 100)
+  assert.ok(pace(0.3).double < pace(0.3).cross)
+  assert.ok(pace(0.14).double > pace(0.14).cross)
+  assert.equal(pace(0.14, 230).fast, false)
+  assert.equal(pace(30 / 360).double, 10)
+  assert.ok(pace(0.15).under < even.cross)
+})
+test('Healing-D-Vision alternates through the 360 BPM ending in all three modes', () => {
+  const c = charts.find((c) => c.id === '5651')! as Chart
+  for (const strategy of ['Balanced', 'Double step', 'Least foot strain'] as const) {
+    const run = solve(c, { ...defaultOptions, strategy }).filter((r) => r.beat >= 288 && r.beat < 320)
+    assert.equal(run.length, 63)
+    assert.ok(run.every((r, i) => !i || r.hits[0].foot !== run[i - 1].hits[0].foot))
+    assert.ok(run.some((r) => r.tags.includes('Crossunder')))
+    assert.ok(run.some((r) => r.tags.includes('Crossover')))
+    assert.ok(run.some((r) => r.rate === 360))
+  }
+})
+test('filled arrows are short freezes that signal a foot switch', () => {
+  for (const [id, ms] of [
+    ['5655', [43, 45, 47, 57, 58]],
+    ['5649', [10]],
+  ] as const) {
+    const c = charts.find((c) => c.id === id)! as Chart
+    const rows = solve(c)
+    for (const m of ms)
+      assert.ok(
+        rows.some(
+          (r) =>
+            Math.floor(r.beat / 4) + c.first === m &&
+            r.tags.includes('Foot switch') &&
+            r.hits[0].end! - r.beat === 1 / 16,
+        ),
+      )
+  }
+})
+test('spins require explicit no-bar mode, resting feet stay planted across breaks', () => {
+  const c = charts.find((c) => c.id === '5657')! as Chart
+  assert.ok(!solve(c).some((r) => r.spin != null))
+  assert.ok(solve(c, { ...defaultOptions, fun: true }).some((r) => Math.abs(r.spin ?? 0) === 360))
+  const rest = phrase('LR')
+  rest.notes[1].beat = 4
+  assert.deepEqual(solve(rest)[1].pos, [[0], [3]])
+})

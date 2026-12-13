@@ -1,0 +1,193 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { preview } from 'vite'
+const base = process.env.CHART_IMAGES || (process.env.USERPROFILE || '.') + '/Desktop/ddr'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || 'msedge',
+  headless: true,
+})
+const server = await preview({
+  base: '/ddr/',
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+})
+fs.mkdirSync('.check', { recursive: true })
+const page = await browser.newPage({ viewport: { width: 1280, height: 870 } })
+page.setDefaultTimeout(4200)
+const errs = []
+page.on('pageerror', (e) => errs.push(e.message))
+page.on('console', (m) => {
+  if (m.type() === 'error') errs.push(m.text())
+})
+const go = (name) => page.getByRole('button', { name, exact: true }).first().click()
+const snap = (name) => page.screenshot({ path: '.check/' + name + '.png', fullPage: true })
+const time = async () => +(await page.locator('.timeline input').inputValue())
+try {
+  await page.goto('http://127.0.0.1:4173/ddr/', { waitUntil: 'networkidle' })
+  assert.equal(await page.title(), 'StepLab · DDR footwork trainer')
+  assert.equal(
+    await page.locator('footer a').first().getAttribute('href'),
+    'https://ko-fi.com/alexc99xd',
+  )
+  assert.equal(
+    await page.locator('footer a').last().getAttribute('href'),
+    'https://discord.gg/SYrJJXkGz',
+  )
+  await snap('practice')
+  await page.getByLabel('Player view').selectOption('Bar view')
+  await page.getByLabel('Player holding the support bar').waitFor()
+  await snap('bar')
+  await page.getByLabel('Scroll speed').selectOption('10')
+  assert.ok(Math.abs((await time()) - 14.55) < 0.001)
+  await page.getByLabel('Scroll speed').selectOption('0.05')
+  await page.getByLabel('Scroll speed').selectOption('1.75')
+  await go('Next step')
+  await go('Next step')
+  await snap('scoobie')
+  await go('Previous step')
+  await go('Previous step')
+  await page.getByLabel('Player view').selectOption('Pad view')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await snap('phone')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.setViewportSize({ width: 1280, height: 870 })
+  await go('Play')
+  await page.waitForTimeout(700)
+  await go('Pause')
+  assert.ok((await time()) > 14.85)
+  await go('Upscroll')
+  await go('Back to start')
+  await go('Next step')
+  assert.equal(await time(), 0.3)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await time(), 0)
+  await page.getByLabel('Playback speed').selectOption('0.5')
+  await go('View full chart')
+  const topOf = async (measure) =>
+    (await page.getByRole('button', { name: 'Jump to measure ' + measure, exact: true }).boundingBox()).y
+  assert.ok((await topOf(7)) > (await topOf(8)))
+  await page.locator('.measureColumn').first().screenshot({ path: '.check/column.png' })
+  await go('Jump to measure 24')
+  assert.equal(await time(), 20.4)
+  await go('Loop')
+  await page.getByLabel('First measure').fill('10')
+  await page.getByLabel('Last measure').fill('10')
+  await go('Set loop')
+  assert.ok(Math.abs((await time()) - 3.6) < 0.001)
+  await go('Play')
+  await page.waitForTimeout(2900)
+  await go('Pause')
+  assert.ok((await time()) >= 3.6 && (await time()) < 4.8)
+  await go('M10–10')
+  await go('Turn loop off')
+  await go('Save to deck')
+  await page.getByLabel('Card name').fill('Test card')
+  await go('Save card')
+  await go('Review deck')
+  await go('Reveal route')
+  await snap('deck')
+  await go('Hard · 1 day')
+  await page.getByText('Test card').click()
+  await go('Reveal route')
+  await go('Practice loop')
+  await go('Pause')
+  await go('Chart editor')
+  await page
+    .getByRole('group', { name: 'Preferred techniques for this measure' })
+    .getByRole('button', { name: 'Double step' })
+    .click()
+  await page.locator('.footchoice button').nth(1).click()
+  await page.locator('.editrow input').first().fill('0.5')
+  await page.keyboard.press('Tab')
+  await snap('editor')
+  await go('Undo')
+  await go('Replay')
+  await go('Footwork settings')
+  await page.getByText('Allow brackets').click()
+  await page.locator('.choices button').last().click()
+  await go('Apply footwork')
+  if (fs.existsSync(base)) {
+    await go('Import chart')
+    const file = base + '/IMG_5652.png'
+    await page.locator('input[type=file]').setInputFiles(file)
+    await page.getByLabel('Chart title').fill('Test Boss')
+    await go('Open chart')
+    await go('Timing (2)')
+    await go('Stop')
+    await page.getByLabel('Measure', { exact: true }).last().fill('10')
+    await page.getByLabel('Beat', { exact: true }).last().fill('1.5')
+    await page.getByLabel('Stop (seconds)').fill('2')
+    await go('Save timing')
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.equal(await page.locator('h1').innerText(), 'Test Boss')
+    await go('Play')
+    await page.waitForTimeout(1940)
+    await go('Pause')
+    assert.equal(await page.locator('.stopped').innerText(), 'STOP')
+    await snap('boss')
+    await go('Import chart')
+    await page
+      .locator('input[type=file]')
+      .setInputFiles(base + '/' + fs.readdirSync(base).find((n) => n.startsWith('109P')))
+    await go('Open chart')
+    assert.equal(await page.locator('dialog').count(), 1)
+    await page.getByLabel('Starting BPM').fill('180')
+    await page.getByLabel('New BPM').fill('360')
+    await go('Open chart')
+    await snap('ice')
+  }
+  await page.getByTitle('Choose chart').click()
+  await page.locator('dialog').getByText('Boss Rush', { exact: true }).first().click()
+  await page.getByTitle('Seek to measure 11', { exact: true }).click()
+  await snap('holds')
+  const selectChart = async (title) => {
+    await page.getByTitle('Choose chart').click()
+    await page.locator('dialog').getByText(title, { exact: true }).first().click()
+  }
+  const jumpTo = async (m) => {
+    await go('View full chart')
+    const down = await page.locator('.fullChart.down').count()
+    const col = page.locator('.measureColumn').first()
+    const first = (await col.locator('button').first().boundingBox()).y
+    const second = (await col.locator('button').nth(1).boundingBox()).y
+    assert.equal(first > second, !!down)
+    await go('Jump to measure ' + m)
+  }
+  await selectChart('海神 (Wadatsumi)')
+  await jumpTo(76)
+  await go('Next step')
+  assert.ok((await page.locator('.highway [data-cue="transfer"]').count()) > 0)
+  await snap('handoff')
+  await selectChart('Healing-D-Vision')
+  await jumpTo(81)
+  await page.getByText('Double step 10/10', { exact: true }).waitFor()
+  await snap('healing')
+  await selectChart('Horatio')
+  await jumpTo(5)
+  await page.getByText('Shock · Center both feet', { exact: true }).waitFor()
+  await snap('shocks')
+  await selectChart('Butterfly Twist')
+  await jumpTo(43)
+  await go('Chart editor')
+  await snap('freeze')
+  await go('Practice')
+  await selectChart('smooooch・∀・')
+  await go('Footwork settings')
+  await page.getByText('Fun play · No bar').click()
+  await page.getByText('Ghost steps · Beta').click()
+  await snap('settings')
+  await go('Apply footwork')
+  await jumpTo(77)
+  await go('Next step')
+  await snap('spin')
+  assert.equal(await page.locator('footer a').count(), 2)
+  assert.deepEqual(errs, [])
+  console.log('Browser workflow passed')
+} catch (e) {
+  console.log(e, errs)
+  await snap('err')
+  process.exitCode = 1
+} finally {
+  await browser.close()
+  server.httpServer.close()
+}

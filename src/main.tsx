@@ -1,0 +1,517 @@
+import { NoteDefs } from './Notes'
+import { createRoot } from 'react-dom/client'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ChevronDown,
+  Timer,
+  Upload,
+  SlidersHorizontal,
+  CircleHelp,
+  Layers,
+  PlayCircle,
+  Grid2X2,
+  Music2,
+  AudioLines,
+  Check,
+} from 'lucide-react'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/space-grotesk'
+import './style.css'
+import {
+  Chart,
+  clock,
+  clamp,
+  defaultOptions,
+  measure,
+  totalBeats,
+  countRows,
+  Options,
+  technique,
+} from './chart'
+import { current, solve } from './solver'
+import samples from './samples.json'
+import { Card, Deck, Editor, RangeDialog, suggestions } from './Learn'
+import { Player, Overview, Playback, Range } from './Practice'
+import { Import, TimingForm, Settings, Help, Library } from './Dialogs'
+
+const defaults = (samples as Chart[]).sort((a, b) => Number(b.id === '5650') - Number(a.id === '5650'))
+type ModalType = 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
+const pages = ['Practice', 'Chart editor', 'Review deck']
+const icons = [PlayCircle, Grid2X2, Layers]
+function useStored<T>(key: string, initial: () => T, migrate?: (saved: T) => T) {
+  const [v, set] = useState<T>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('sl-' + key) ?? 'null')
+      return saved == null ? initial() : migrate ? migrate(saved) : saved
+    } catch {
+      return initial()
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem('sl-' + key, JSON.stringify(v))
+    } catch {
+      window.dispatchEvent(new Event('storage-full'))
+    }
+  }, [key, v])
+  return [v, set] as const
+}
+function App() {
+  // Add newly bundled charts without overwriting local edits or reviews.
+  const added = useRef<Chart[]>([])
+  const [charts, setCharts] = useStored<Chart[]>(
+    'charts',
+    () => defaults,
+    (saved) => {
+      added.current = defaults.filter((d) => !saved.some((s) => s.id === d.id))
+      return [
+        ...saved.map((old) => {
+          const sample = defaults.find((d) => d.id === old.id)
+          if (saved.some((a) => a.id === '5657') || !sample || !['5649', '5655'].includes(old.id))
+            return old
+          const short = new Set(
+            sample.notes.filter((n) => n.end && n.end - n.beat <= 0.1).map((n) => n.beat + ':' + n.lane),
+          )
+          return {
+            ...old,
+            notes: old.notes.map((n) =>
+              !n.end && short.has(n.beat + ':' + n.lane) ? { ...n, end: n.beat + 1 / 16 } : n,
+            ),
+          }
+        }),
+        ...added.current,
+      ]
+    },
+  )
+  const [active, setActive] = useStored('active', () => defaults[0].id)
+  const c = charts.find((a) => a.id === active) ?? charts[0]
+  const [opts, setOpts] = useStored<Options>(
+    'options',
+    () => defaultOptions,
+    (o) => ({ ...defaultOptions, ...o, strategy: technique(o.strategy) }),
+  )
+  const [reverse, setReverse] = useStored('reverse', () => false)
+  const [zoom, setZoom] = useStored('zoom', () => 1.75)
+  const [labels, setLabels] = useStored('labels', () => true)
+  const timer = useMemo(() => clock(c), [c])
+  const rows = useMemo(() => solve(c, opts), [c, opts])
+  const [cards, setCards] = useStored<Card[]>(
+    'cards',
+    () => charts.flatMap((a) => suggestions(a, solve(a, opts))),
+    (saved) => [
+      ...saved.map((card) =>
+        card.id.endsWith(':Re-grip')
+          ? {
+              ...card,
+              id: card.chart + ':Freeze-switch',
+              name: card.name.replace(/^Re-grip /, 'Freeze-switch '),
+            }
+          : card.id.endsWith(':Switch')
+            ? {
+                ...card,
+                id: card.chart + ':Foot switch',
+                name: card.name.replace(/^Switch /, 'Foot switch '),
+              }
+            : card,
+      ),
+      ...added.current.flatMap((a) => suggestions(a, solve(a, opts))),
+    ],
+  )
+  const [undoStack, setUndo] = useState<Chart[]>([])
+  const [time, setTime] = useState(() =>
+    c.id === '5650' && totalBeats(c) > 48.5 ? timer.time(48.5) : 0,
+  )
+  const [playing, play] = useState(false),
+    [speed, setSpeed] = useState(1)
+  const [loop, setLoop] = useState<Range | null>(null)
+  const [modal, open] = useState<ModalType>(null),
+    [pending, pendingSet] = useState<Chart | null>(null)
+  const [page, setPage] = useState(0),
+    [sound, setSound] = useState(false)
+  const audio = useRef<AudioContext>(),
+    last = useRef(time)
+  const [toast, notify] = useState('')
+  const { beat, bpm } = timer.at(time)
+  const m = measure(c, Math.min(beat, totalBeats(c) - 0.001))
+  function close() {
+    open(null)
+    pendingSet(null)
+  }
+  function dialog(name: ModalType) {
+    play(false)
+    open(name)
+  }
+  function seek(t: number) {
+    if (loop && (t < timer.time(loop.start) || t >= timer.time(loop.end))) setLoop(null)
+    last.current = clamp(t, 0, timer.duration)
+    setTime(last.current)
+  }
+  function toggle() {
+    if (!playing && time >= timer.duration - 0.001) seek(0)
+    play(!playing)
+  }
+  function step(delta: number) {
+    play(false)
+    const i = current(rows, time)
+    const j = delta > 0 ? i + 1 : i >= 0 && time - rows[i].time > 0.01 ? i : i - 1
+    seek(j < 0 ? 0 : j >= rows.length ? timer.duration : rows[j].time)
+  }
+  function beep(high: boolean) {
+    if (!audio.current) return
+    const ctx = audio.current,
+      o = ctx.createOscillator(),
+      v = ctx.createGain()
+    o.frequency.value = high ? 1320 : 930
+    v.gain.setValueAtTime(0.105, ctx.currentTime)
+    v.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065)
+    o.connect(v)
+    v.connect(ctx.destination)
+    o.start()
+    o.stop(ctx.currentTime + 0.07)
+  }
+  function clickTrack() {
+    if (!sound) {
+      audio.current ??= new AudioContext()
+      audio.current.resume()
+      beep(false)
+    }
+    setSound(!sound)
+  }
+  useEffect(() => {
+    if (!playing) return
+    let id: number,
+      start = performance.now()
+    const tick = (now: number) => {
+      let t = last.current + Math.max(0, now - start) * 0.001 * speed
+      start = now
+      if (loop && t >= timer.time(loop.end)) {
+        t =
+          timer.time(loop.start) +
+          ((t - timer.time(loop.end)) % (timer.time(loop.end) - timer.time(loop.start)))
+      }
+      if (sound) {
+        const i = current(rows, t)
+        if (
+          i >= 0 &&
+          rows[i].hits.some((h) => !h.cue) &&
+          (i !== current(rows, last.current) || last.current === 0) &&
+          t - rows[i].time < 0.12
+        )
+          beep(rows[i].beat % 1 === 0)
+      }
+      last.current = Math.min(t, timer.duration)
+      setTime(last.current)
+      if (t >= timer.duration) play(false)
+      else id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [playing, speed, timer, sound, loop, rows])
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        modal ||
+        page ||
+        /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName) ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey
+      )
+        return
+      if (e.code === 'Space') toggle()
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const d = e.key === 'ArrowRight' ? 1 : -1
+        if (e.shiftKey) seek(time + 5 * d)
+        else step(d)
+      } else if (e.key === 'Home') seek(0)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  useEffect(() => {
+    if (toast) {
+      const id = setTimeout(() => notify(''), 3500)
+      return () => clearTimeout(id)
+    }
+  }, [toast])
+  useEffect(() => {
+    function error() {
+      notify('Browser storage full. Changes are only in memory.')
+    }
+    window.addEventListener('storage-full', error)
+    return () => window.removeEventListener('storage-full', error)
+  }, [])
+  function nav(n: number) {
+    setPage(n)
+    play(false)
+    window.scrollTo(0, 0)
+  }
+  function inspect(a: Chart) {
+    // Use metadata from a bundled chart only when every recognized panel
+    // and note offset agrees. Preserve the new reading and all timing prompts.
+    const match = defaults.find(
+      (b) =>
+        a.notes.length === b.notes.length &&
+        a.notes.every(
+          (n, i) =>
+            n.lane === b.notes[i].lane &&
+            Math.abs(n.beat - a.notes[0].beat - (b.notes[i].beat - b.notes[0].beat)) < 0.0001,
+        ),
+    )
+    pendingSet(
+      match ? { ...a, title: match.title, artist: match.artist, level: a.level || match.level } : a,
+    )
+    open('timing')
+  }
+  function load(a: Chart, preserve = false) {
+    if (!a.bpm || a.events.some((e) => !e.bpm && !e.stop)) {
+      pendingSet(a)
+      open('timing')
+      return
+    }
+    const exists = charts.some((d) => d.id === a.id)
+    if (!exists) setCards([...cards, ...suggestions(a, solve(a, opts))])
+    setCharts(exists ? charts.map((d) => (d.id === a.id ? a : d)) : [a, ...charts])
+    setUndo([])
+    setLoop(null)
+    setActive(a.id)
+    last.current = preserve ? clock(a).time(beat) : 0
+    setTime(last.current)
+    close()
+    nav(0)
+  }
+  function update(a: Chart, undo = false) {
+    if (!undo) setUndo([...undoStack.slice(-29), c])
+    setCharts(charts.map((d) => (d.id === a.id ? a : d)))
+    setLoop(null)
+    if (time > clock(a).duration) seek(Math.max(0, clock(a).duration - 0.01))
+  }
+  const showSave = () => dialog('save')
+  const p: Playback = {
+    c,
+    rows,
+    time,
+    playing,
+    seek,
+    toggle,
+    step,
+    speed,
+    setSpeed,
+    reverse,
+    flip: () => setReverse(!reverse),
+    loop,
+    onLoop: () => dialog('loop'),
+    sound,
+    audio: clickTrack,
+    zoom,
+    setZoom,
+    opts,
+    labels,
+    timer,
+  }
+  const start = (m - c.first) * 4
+  const hasEvents = c.events.length > 0
+  return (
+    <>
+      <NoteDefs />
+      <header>
+        <div className="shell headerinner">
+          <button className="brand bare" onClick={() => nav(0)} aria-label="StepLab home">
+            <span className="tempMark" title="Temporary StepLab logo">
+              <img src="./receptor.png" alt="" />
+            </span>
+            StepLab
+          </button>
+          <nav>
+            {pages.map((a, i) => {
+              const Icon = icons[i]
+              return (
+                <button key={a} className={page === i ? 'active' : ''} onClick={() => nav(i)}>
+                  <Icon />
+                  {a}
+                </button>
+              )
+            })}
+          </nav>
+          <div className="line actionsTop">
+            <button
+              className="icon help"
+              aria-label="Practice guide"
+              title="Practice guide"
+              onClick={() => dialog('help')}
+            >
+              <CircleHelp />
+            </button>
+            <button className="primary" onClick={() => dialog('import')}>
+              <Upload /> Import chart
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="shell">
+        <div className="song">
+          <button className="songselect bare" title="Choose chart" onClick={() => dialog('library')}>
+            {c.id === '5650' || c.title === 'AFRONOVA' ? (
+              <img src="./afronova.jpg" alt="" />
+            ) : (
+              <span className="art">
+                <Music2 size={30} />
+              </span>
+            )}
+            <div className="songname">
+              <div className="line">
+                <h1>{c.title}</h1>
+                <ChevronDown size={20} />
+              </div>
+              <div className="meta">
+                {c.artist && <span>{c.artist}</span>}
+                {c.level && <strong>{c.level}</strong>}
+                <span>
+                  <AudioLines size={16} />
+                  {+bpm.toFixed(2)} BPM
+                </span>
+                <span className="stepcount">{countRows(c.notes)} steps</span>
+              </div>
+            </div>
+          </button>
+          <div className="line settings">
+            <button title="Chart timing" onClick={() => dialog('timing')}>
+              <Timer /> Timing{hasEvents ? ' (' + c.events.length + ')' : ''}
+            </button>
+            <button title="Footwork settings" onClick={() => dialog('settings')}>
+              <SlidersHorizontal /> Footwork<span> settings</span>
+            </button>
+          </div>
+        </div>
+        {page === 0 && (
+          <>
+            <Player {...p} />
+            <Overview p={p} save={showSave} edit={() => nav(1)} />
+          </>
+        )}
+        {page === 1 && (
+          <Editor
+            c={c}
+            rows={rows}
+            m={m}
+            seek={(b) => seek(timer.time(b))}
+            update={(a) => update(a)}
+            preview={(b) => {
+              seek(timer.time(b))
+              nav(0)
+              play(true)
+            }}
+            save={showSave}
+            undo={
+              undoStack.length
+                ? () => {
+                    update(undoStack.at(-1)!, true)
+                    setUndo(undoStack.slice(0, -1))
+                  }
+                : undefined
+            }
+          />
+        )}
+        {page === 2 && (
+          <Deck
+            c={c}
+            rows={rows}
+            cards={cards}
+            setCards={setCards}
+            watch={(range) => {
+              nav(0)
+              seek(timer.time(range.start))
+              setLoop(range)
+              play(true)
+            }}
+          />
+        )}
+        <footer>
+          <span>StepLab</span>
+          <a href="https://ko-fi.com/alexc99xd" target="_blank" rel="noopener noreferrer">
+            Support on Ko-fi ↗
+          </a>
+          <a href="https://discord.gg/SYrJJXkGz" target="_blank" rel="noopener noreferrer">
+            Discord community ↗
+          </a>
+        </footer>
+      </main>
+      {modal === 'library' && (
+        <Library
+          charts={charts}
+          active={c.id}
+          load={(a) => load(a)}
+          close={close}
+          open={() => open('import')}
+        />
+      )}
+      {modal === 'import' && <Import close={close} ready={inspect} />}
+      {modal === 'help' && <Help close={close} />}
+      {modal === 'timing' && (
+        <TimingForm
+          initial={pending ?? c}
+          currentMeasure={pending?.first ?? m}
+          importing={!!pending}
+          close={close}
+          save={(a) => {
+            load(a, !pending)
+            notify(pending ? 'Chart ready' : 'Timing updated')
+          }}
+        />
+      )}
+      {modal === 'settings' && (
+        <Settings
+          opts={opts}
+          labels={labels}
+          setLabels={setLabels}
+          close={close}
+          save={(o) => {
+            setOpts(o)
+            close()
+            notify('Route updated · ' + technique(o.strategy))
+          }}
+        />
+      )}
+      {(modal === 'loop' || modal === 'save') && (
+        <RangeDialog
+          c={c}
+          rows={rows}
+          close={close}
+          mode={modal}
+          initial={loop ?? { start, end: Math.min(start + 8, totalBeats(c)) }}
+          remove={
+            modal === 'loop' && loop
+              ? () => {
+                  setLoop(null)
+                  close()
+                }
+              : undefined
+          }
+          save={(r, name) => {
+            if (modal === 'loop') {
+              seek(timer.time(r.start))
+              setLoop(r)
+              nav(0)
+            } else {
+              setCards([
+                ...cards,
+                { ...r, chart: c.id, name, due: 0, id: String(Date.now()), interval: 0 },
+              ])
+              notify('Saved to Review deck')
+            }
+            close()
+          }}
+        />
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <Check />
+          {toast}
+        </div>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)
