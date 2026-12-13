@@ -128,23 +128,35 @@ export function Player(p: Playback) {
     <div className={'player' + (full ? ' full' : '')} ref={ref}>
       <div className="screens">
         <Stage fun={p.opts.fun} rows={rows} time={time} beat={beat} />
-        <Highway
-          c={c}
-          rows={rows}
-          time={time}
-          beat={beat}
-          reverse={reverse}
-          labels={labels}
-          zoom={zoom}
-          onSeek={(b) => seek(timer.time(b))}
-        />
-        {rows[0]?.time > time + 1.5 && (
-          <button className="skipintro" onClick={() => seek(Math.max(0, rows[0].time - 1))}>
-            Skip intro
-            <SkipForward />
-          </button>
-        )}
-        {stopped && <span className="stopped">STOP</span>}
+        <div className="laneView">
+          <Highway
+            c={c}
+            rows={rows}
+            time={time}
+            beat={beat}
+            reverse={reverse}
+            labels={labels}
+            zoom={zoom}
+            onSeek={(b) => seek(timer.time(b))}
+          />
+          {rows[0]?.time > time + 1.5 && (
+            <button className="skipintro" onClick={() => seek(Math.max(0, rows[0].time - 1))}>
+              Skip intro
+              <SkipForward />
+            </button>
+          )}
+          {(stopped || full) && (
+            <div className={'fieldStatus' + (reverse ? ' down' : '')}>
+              {stopped ? (
+                <span className="stopped">STOP</span>
+              ) : (
+                <>
+                  M{measure(c, beat)} · {bpm} BPM
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <div className="controls">
         <Timeline {...p} />
@@ -244,11 +256,6 @@ export function Player(p: Playback) {
           </div>
         </div>
       </div>
-      {full && (
-        <div className="statusFull">
-          M{measure(c, beat)} · {bpm} BPM
-        </div>
-      )}
     </div>
   )
 }

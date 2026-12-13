@@ -1,14 +1,74 @@
+import { memo, useEffect, useState } from 'react'
 import { Chart, Foot, feet, measure, quant, clock } from './chart'
 import { Hit, Row } from './solver'
-const hues = [
-  ['#ff292f', '#9d0013', '#ffaaaa', '#ffe3e3'],
-  ['#3849ff', '#071488', '#939fff', '#e7ecff'],
-  ['#ffe016', '#937500', '#fff272', '#fffac7'],
-  ['#32ed63', '#007734', '#a1ffac', '#e3ffef'],
-  ['#b680ff', '#582ca8', '#dcbfff', '#f5eeff'],
-  ['#31eac3', '#06643e', '#9cffe1', '#eaffff'],
+
+// Each pair maps the PNG's bright rim and darker bevel to a subdivision color.
+const tints = [
+  [0xff3036, 0xff988b],
+  [0x3844ff, 0xaaaaff],
+  [0xffdf10, 0xfffa9b],
+  [0x1ae654, 0x99ffa6],
+  [0xa269ff, 0xe1c2ff],
+  [0x16dcb1, 0xacfbe6],
 ]
-export function NoteDefs() {
+
+// Color the first frame of the supplied two-frame PNG once at native resolution.
+// The moving notes fill the transparent pockets inside the rim. The background
+// and the notch at the tail stay transparent. Receptors use the original PNG.
+function makeNoteSheet(sprite: HTMLImageElement) {
+  const size = sprite.naturalHeight
+  const canvas = document.createElement('canvas')
+  canvas.width = size * tints.length
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(sprite, 0, 0, size, size, 0, 0, size, size)
+  const frame = ctx.getImageData(0, 0, size, size)
+  const pixels = frame.data
+  const outside = new Uint8Array(size * size)
+  const queue = [0]
+  outside[0] = 1
+  for (let j = 0; j < queue.length; j++) {
+    const i = queue[j]
+    for (const n of [i - size, i + size, i - 1, i + 1]) {
+      if (n < 0 || n >= outside.length || outside[n] || pixels[4 * n + 3]) continue
+      if (Math.abs((n % size) - (i % size)) > 1) continue
+      outside[n] = 1
+      queue.push(n)
+    }
+  }
+  // The grayscale frame runs from about 160 (bevel) to 224 (rim).
+  const shade = Float32Array.from(outside, (_, i) => {
+    const k = 4 * i
+    if (!outside[i] && !pixels[k + 3]) {
+      pixels[k + 3] = 255
+      return 0.94
+    }
+    return (224 - pixels[k]) / 64
+  })
+  tints.forEach(([rim, bevel], index) => {
+    for (let channel = 0; channel < 3; channel++) {
+      const shift = (2 - channel) * 8
+      const from = (rim >> shift) & 255
+      const to = (bevel >> shift) & 255
+      for (let i = 0; i < shade.length; i++) {
+        pixels[i * 4 + channel] = from + (to - from) * shade[i]
+      }
+    }
+    ctx.putImageData(frame, index * size, 0)
+  })
+  return canvas.toDataURL()
+}
+
+export const NoteDefs = memo(function NoteDefs() {
+  const [sheet, setSheet] = useState('')
+  useEffect(() => {
+    const sprite = new Image()
+    sprite.onload = () => setSheet(makeNoteSheet(sprite))
+    sprite.src = './receptor.png'
+    return () => {
+      sprite.onload = null
+    }
+  }, [])
   return (
     <svg style={{ position: 'absolute', width: 0, height: 0 }} aria-hidden="true">
       <defs>
@@ -21,53 +81,20 @@ export function NoteDefs() {
         <g id="receptorDim" clipPath="url(#arrowCrop)">
           <image href="./receptor.png" width="128" height="64" x="-96" y="-32" transform="rotate(180)" />
         </g>
-        <mask
-          id="noteBody"
-          maskUnits="userSpaceOnUse"
-          x="-32"
-          y="-32"
-          width="64"
-          height="64"
-          style={{ maskType: 'alpha' }}
-        >
-          <use href="#receptor" />
-        </mask>
-        {hues.map(([base, deep, light, shine], i) => (
-          <g key={i}>
-            <linearGradient id={'gem' + i} x2="0%" y2="100%">
-              <stop stopColor={light} />
-              <stop offset=".44" stopColor={base} />
-              <stop offset=".47" stopColor={deep} />
-              <stop offset=".78" stopColor={base} />
-              <stop offset="1" stopColor={light} />
-            </linearGradient>
-            <g id={'step' + i} strokeLinejoin="round">
-              <path
-                d="M-31 -10L-11 -30H11L31 -10V5L25 11H20L11 2V22L6 30H-6L-11 22V2L-20 11H-25L-31 5Z"
-                stroke="#09091b"
-                strokeWidth="2"
-                fill={deep}
-              />
+        {sheet && <image id="noteSheet" href={sheet} width={64 * tints.length} height="64" />}
+        {tints.map((_, i) => (
+          <g key={i} id={'step' + i} clipPath="url(#arrowCrop)">
+            {sheet ? (
+              <use href="#noteSheet" x={-32 - 64 * i} y="-32" transform="rotate(180)" />
+            ) : (
               <use href="#receptor" />
-              <rect
-                x="-32"
-                y="-32"
-                width="64"
-                height="64"
-                fill={'url(#gem' + i + ')'}
-                mask="url(#noteBody)"
-                opacity=".92"
-              />
-              <path d="M-27 -7L-10 -24H10L27 -7V4L24 7H21L0 -14L-21 7H-24L-27 4Z" fill={deep} />
-              <path d="M-26 -7L-10 -23H10L26 -7V2L23 5L3 -15H-3L-23 5L-26 2Z" fill={light} />
-              <path d="M-4 -6L0 -10L4 -6V18L0 22L-4 18Z" fill={shine} />
-            </g>
+            )}
           </g>
         ))}
       </defs>
     </svg>
   )
-}
+})
 type Props = { lane: number; beat?: number; cue?: Hit['cue']; tone?: number; size?: number; foot?: Foot }
 export function NoteMark({ lane, beat = 0, tone, cue, size = 56, foot }: Props) {
   return (
@@ -86,9 +113,9 @@ export function NoteMark({ lane, beat = 0, tone, cue, size = 56, foot }: Props) 
         transform={'rotate(' + [-90, 180, 0, 90][lane] + ')'}
       />
       {foot && (
-        <g transform="translate(25 19)">
-          <circle r="13" fill={feet[foot]} stroke="#0c0c17" strokeWidth="2" />
-          <text textAnchor="middle" fontSize="16" fontWeight="900" fill="#11121e" y="6">
+        <g transform="translate(26 24)">
+          <circle r="11" fill={feet[foot]} stroke="#0c0c17" strokeWidth="2" />
+          <text textAnchor="middle" fontSize="15" fontWeight="900" fill="#11121e" y="5.5">
             {foot}
           </text>
         </g>

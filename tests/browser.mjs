@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { preview } from 'vite'
+import { PNG } from 'pngjs'
 const base = process.env.CHART_IMAGES || (process.env.USERPROFILE || '.') + '/Desktop/ddr'
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'msedge',
@@ -22,9 +23,52 @@ page.on('console', (m) => {
 const go = (name) => page.getByRole('button', { name, exact: true }).first().click()
 const snap = (name) => page.screenshot({ path: '.check/' + name + '.png', fullPage: true })
 const time = async () => +(await page.locator('.timeline input').inputValue())
+async function checkNotes() {
+  const src = PNG.sync.read(fs.readFileSync('public/receptor.png'))
+  const url = await page.locator('#noteSheet').getAttribute('href')
+  const sheet = PNG.sync.read(Buffer.from(url.split(',')[1], 'base64'))
+  const size = src.height
+  assert.equal(sheet.height, size)
+  assert.equal(sheet.width, 6 * size)
+  // Check the first and last visible pixel on every scanline. This catches
+  // flattened tips, extra outlines and stray pixels from the other frame.
+  function bounds(img, frame, y) {
+    const alpha = (x) => img.data[4 * (img.width * y + size * frame + x) + 3]
+    let left = 0,
+      right = size - 1
+    while (left < size && !alpha(left)) left++
+    while (right >= 0 && !alpha(right)) right--
+    return [left, right]
+  }
+  for (let y = 0; y < size; y++) {
+    const expected = bounds(src, 0, y)
+    for (let i = 0; i < 6; i++) assert.deepEqual(bounds(sheet, i, y), expected)
+  }
+  const color = (i) => {
+    const k = 4 * (sheet.width * (size / 2) + size * i + size / 2)
+    assert.equal(sheet.data[k + 3], 255)
+    return sheet.data.subarray(k, k + 3).toString('hex')
+  }
+  assert.equal(new Set(Array.from({ length: 6 }, (_, i) => color(i))).size, 6)
+}
+async function checkField(down = false) {
+  const layout = await page.locator('.highway > svg').evaluate((svg) => {
+    const field = svg.getBoundingClientRect()
+    const [left, right] = Array.from(svg.querySelectorAll('use[href^="#receptor"]'), (el) =>
+      el.getScreenCTM(),
+    )
+    return { height: field.height, target: left.f - field.y, pitch: right.e - left.e }
+  })
+  const inset = down ? layout.height - layout.target : layout.target
+  assert.ok(Math.abs(inset / layout.height - 125 / 720) < 0.005)
+  assert.ok(Math.abs(layout.pitch / layout.height - 96 / 720) < 0.005)
+  return layout.height
+}
 try {
   await page.goto('http://127.0.0.1:4173/ddr/', { waitUntil: 'networkidle' })
   assert.equal(await page.title(), 'StepLab · DDR footwork trainer')
+  await checkNotes()
+  assert.ok((await checkField()) >= 570)
   assert.equal(
     await page.locator('footer a').first().getAttribute('href'),
     'https://ko-fi.com/alexc99xd',
@@ -49,6 +93,7 @@ try {
   await page.getByLabel('Player view').selectOption('Pad view')
   await page.setViewportSize({ width: 390, height: 844 })
   await snap('phone')
+  assert.ok((await checkField()) >= 280)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await page.setViewportSize({ width: 1280, height: 870 })
   await go('Play')
@@ -56,6 +101,12 @@ try {
   await go('Pause')
   assert.ok((await time()) > 14.85)
   await go('Upscroll')
+  await checkField(true)
+  await go('Toggle fullscreen')
+  await page.locator('.player.full').waitFor()
+  await checkField(true)
+  await go('Toggle fullscreen')
+  await page.locator('.player.full').waitFor({ state: 'detached' })
   await go('Back to start')
   await go('Next step')
   assert.equal(await time(), 0.3)

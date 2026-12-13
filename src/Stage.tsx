@@ -1,5 +1,5 @@
 import { NoteMark, ShockStrip } from './Notes'
-import { memo, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Grid2X2, PersonStanding } from 'lucide-react'
 import { Chart, Foot, feet, clamp } from './chart'
 import { Row, Pose, frame, feetOrder, current } from './solver'
@@ -466,6 +466,12 @@ export function Stage({
   )
 }
 
+// A 96 px lane in the 720 px reference corresponds to 64 units in a 480-unit field.
+// The target line sits 125 px from the leading edge. Mirror it for downscroll.
+const fieldWidth = 300
+const fieldHeight = 480
+const receptorInset = 83
+
 export function Highway({
   c,
   rows,
@@ -485,21 +491,35 @@ export function Highway({
   zoom?: number
   onSeek?: (b: number) => void
 }) {
-  const y0 = reverse ? 405 : 73,
+  const svg = useRef<SVGSVGElement>(null)
+  const [height, setHeight] = useState(fieldHeight)
+  useLayoutEffect(() => {
+    // Use any extra height in portrait fullscreen to show more of the chart.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width > 0) {
+        setHeight(Math.max(fieldHeight, (fieldWidth * contentRect.height) / contentRect.width))
+      }
+    })
+    observer.observe(svg.current!)
+    return () => observer.disconnect()
+  }, [])
+  const y0 = reverse ? height - receptorInset : receptorInset,
     spacing = 64 * zoom,
     sign = reverse ? -1 : 1
+  const lookAhead = (height - receptorInset + 42) / spacing
   const pos = (b: number) => y0 + sign * (b - beat) * spacing
   const mid = current(rows, time)
   const laneX = (i: number) => 144 + i * 64
   const shown = rows.filter(
     (r) =>
-      r.beat < beat + 440 / spacing &&
+      r.beat < beat + lookAhead &&
       (r.shock ? r.beat >= beat - 0.12 : r.hits.some((n) => (n.end ?? n.beat) >= beat - 0.12)),
   )
   return (
     <section className="highway">
       <svg
-        viewBox="0 0 480 478"
+        ref={svg}
+        viewBox={`90 0 ${fieldWidth} ${height}`}
         preserveAspectRatio="xMidYMid meet"
         aria-label={reverse ? 'Downscroll chart' : 'Upscroll chart'}
       >
@@ -510,25 +530,23 @@ export function Highway({
           </pattern>
         </defs>
         {[0, 1, 2, 3, 4].map((i) => (
-          <path key={i} d={`M${112 + i * 64} -80v640`} stroke="#272a37" strokeWidth="1" />
+          <path key={i} d={`M${112 + i * 64} 0v${height}`} stroke="#1d1e28" strokeWidth="1" />
         ))}
-        {Array.from({ length: Math.ceil(480 / spacing) + 2 }, (_, i) => Math.floor(beat) + i).map(
-          (b) => (
-            <g key={b} transform={'translate(0 ' + pos(b) + ')'}>
-              <line
-                x1="112"
-                x2="368"
-                stroke={b % 4 ? '#292b39' : '#54546c'}
-                strokeWidth={b % 4 ? 1 : 1.7}
-              />
-              {b % 4 === 0 && pos(b) > 8 && pos(b) < 471 && (
-                <text x="94" y="5" fontWeight="600" fontSize="15" textAnchor="end" fill="#9597ac">
-                  {c.first + b / 4}
-                </text>
-              )}
-            </g>
-          ),
-        )}
+        {Array.from({ length: Math.ceil(lookAhead) + 2 }, (_, i) => Math.floor(beat) + i).map((b) => (
+          <g key={b} transform={'translate(0 ' + pos(b) + ')'}>
+            <line
+              x1="112"
+              x2="368"
+              stroke={b % 4 ? '#292b39' : '#54546c'}
+              strokeWidth={b % 4 ? 1 : 1.7}
+            />
+            {b % 4 === 0 && pos(b) > 8 && pos(b) < height - 8 && (
+              <text x="109" y="4" fontWeight="600" fontSize="10" textAnchor="end" fill="#adaec3">
+                {c.first + b / 4}
+              </text>
+            )}
+          </g>
+        ))}
         {shown.flatMap((r) =>
           r.hits.map((n) =>
             !n.cue && n.end && n.end > beat ? (
@@ -594,7 +612,7 @@ export function Highway({
                       lane={n.lane}
                       beat={n.beat}
                       cue={n.cue}
-                      size={Math.min(n.cue ? 44 : 64, Math.max(10, spacing * 1.03))}
+                      size={Math.min(n.cue ? 44 : 60, Math.max(10, spacing * 1.03))}
                       foot={labels ? n.foot : undefined}
                     />
                     {n.end && n.end - n.beat <= 0.1 && (
