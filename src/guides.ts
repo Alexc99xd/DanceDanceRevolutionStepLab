@@ -1,4 +1,14 @@
-import { Chart, Options, Note, sorted, strategies, turns, defaultOptions, technique } from './chart'
+import {
+  Chart,
+  Options,
+  Note,
+  sorted,
+  defaultThreshold,
+  strategies,
+  turns,
+  defaultOptions,
+  technique,
+} from './chart'
 import { Row, solve } from './solver'
 
 export const discord = 'https://discord.gg/saBvb4Dnt'
@@ -81,15 +91,19 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
   })
   const local: Chart['strategies'] = {}
   for (const [k, v] of Object.entries(d.strategies ?? {})) {
-    valid(/^\d{1,4}$/.test(k) && strategies.some((s) => s === v))
+    valid(/^\d{1,4}$/.test(k) && (v === 'Double step' || strategies.some((s) => s === v)))
     local[+k] = technique(v)
   }
   const o = d.opts
-  valid(o && strategies.includes(o.strategy) && num(o.threshold ?? 200, 80, 350))
+  valid(
+    o &&
+      (o.strategy === 'Double step' || strategies.includes(o.strategy)) &&
+      num(o.threshold ?? defaultThreshold, 80, 350),
+  )
   const settings = {
     ...defaultOptions,
-    strategy: o.strategy,
-    threshold: o.threshold ?? 200,
+    strategy: technique(o.strategy),
+    threshold: o.threshold ?? defaultThreshold,
     fun: !!o.fun,
     ghosts: !!o.ghosts,
     brackets: !!o.brackets,
@@ -129,6 +143,6 @@ export function routeKey(c: Chart, o: Options) {
     o.brackets,
     !!o.fun,
     !!o.ghosts,
-    o.threshold ?? 200,
+    o.threshold ?? defaultThreshold,
   ])
 }

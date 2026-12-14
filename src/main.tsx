@@ -95,7 +95,12 @@ function App() {
     (o) => ({
       ...defaultOptions,
       ...o,
-      strategy: o.version === 2 ? technique(o.strategy) : defaultOptions.strategy,
+      version: 3,
+      threshold:
+        (o.version ?? 0) < 3 && o.threshold === 200
+          ? defaultOptions.threshold
+          : (o.threshold ?? defaultOptions.threshold),
+      strategy: (o.version ?? 0) >= 2 ? technique(o.strategy) : defaultOptions.strategy,
     }),
   )
   const [reverse, setReverse] = useStored('reverse', () => false)
@@ -540,6 +545,7 @@ function App() {
       )}
       {modal === 'settings' && (
         <Settings
+          reverse={reverse}
           opts={opts}
           labels={labels}
           setLabels={setLabels}

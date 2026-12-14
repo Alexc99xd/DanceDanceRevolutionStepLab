@@ -77,6 +77,12 @@ try {
     await page.locator('footer a').last().getAttribute('href'),
     'https://discord.gg/saBvb4Dnt',
   )
+  assert.deepEqual(await page.locator('.loads strong').allTextContents(), [
+    'Speed',
+    'Movement',
+    'Technical',
+    'Stamina',
+  ])
   await snap('practice')
   await page.getByLabel('Player view').selectOption('Bar view')
   await page.getByLabel('Player holding the support bar').waitFor()
@@ -145,7 +151,7 @@ try {
   await go('Chart editor')
   await page
     .getByRole('group', { name: 'Preferred techniques for this measure' })
-    .getByRole('button', { name: 'Double step' })
+    .getByRole('button', { name: 'Least technical' })
     .click()
   await page.locator('.footchoice button').nth(1).click()
   await page.locator('.editrow input').first().fill('0.5')
@@ -154,6 +160,14 @@ try {
   await go('Undo')
   await go('Replay')
   await go('Footwork settings')
+  assert.equal(await page.getByLabel('Double step threshold', { exact: true }).inputValue(), '180')
+  assert.deepEqual(
+    await page
+      .locator('.choices button')
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
+    ['Play as intended', 'Balanced', 'Least technical', 'Preserve stamina'],
+  )
+  await page.locator('dialog .thresholdGuide svg').getByText('333 ms').waitFor({ state: 'attached' })
   await page.getByText('Allow brackets').click()
   await page.locator('.choices button').last().click()
   await go('Apply footwork')

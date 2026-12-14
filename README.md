@@ -18,9 +18,19 @@ Use Node.js 22 and npm. On Windows, double-click **Start StepLab.cmd**. It insta
 
 ## Choosing footwork
 
-**Play as intended** is the default. **Balanced** weighs turns, foot switches, repeated steps and travel. **Double step** favors consecutive steps with one foot when there is time to move. **Play as intended** favors alternating through crossovers, crossunders and scoobies even at slower tempos. Holds, foot locks and rests can still lead to a double step. A repeated panel can use the same foot again with zero lateral travel. Changing feet on that panel is a foot switch. A crossunder takes the crossing foot behind a foot on Up.
+- **Play as intended** is the default. Follow alternating crossovers, crossunders and scoobies through connected runs.
+- **Balanced** uses the double-step threshold to choose shortcuts at lower speeds.
+- **Least technical** favors simpler turns and fewer switches while avoiding costly fast double steps. Existing Double step preferences map here.
+- **Preserve stamina** favors short travel, fewer jumps and less twisting. With **Allow brackets** enabled, it can press two adjacent panels simultaneously using the heel and toe of one foot. Bracketing can trade accuracy for energy savings.
 
-The **Double step threshold** defaults to 200 BPM for a red-to-blue pair. Its 150 ms interval gives equal cadence scores for double stepping and crossing over. A full beat at 200 BPM gives 300 ms, equivalent to eighth notes at 100 BPM. Stops count toward recovery time. Scoobies use 80% of your threshold, so at the default setting a red-to-blue scoobie and its double-step shortcut tie at 160 BPM. Above that, double steps get harder faster. The diagram compares the fastest relevant pair within the measure to your setting. Travel estimates use a compact stance. Counts compare the current measure with the whole chart.
+The default **Double step threshold** is 180 BPM for an eighth-note pair (167 ms). At that speed, moving doubles and crossovers tie at 5/10. Moving doubles rise to 8.2 at 220 and 9.5 at 240 BPM. A full beat gives the foot twice the time. Scoobies break even at 160 BPM and scale with the slider. The diagrams follow your scroll direction.
+
+The measure shows peak effort and the peak of each of four demands. These peaks can occur on different steps.
+
+- **Speed** tracks cadence, per-foot time and fast jacks, including taps with no sideways travel.
+- **Movement** tracks panel travel and changes in facing, including lateral moves and candles.
+- **Technical** reflects turns, brackets and switches. Technique weights include 0.70 for a crossover, 0.65 for a crossunder, 1 for a scoobie, around 0.55 for a foot switch depending on speed, 0.30 for a freeze-switch and 0.20 for a shock.
+- **Stamina** builds across measure boundaries during fast streams, jumps, step-jumps, jacks and moving doubles. Two beats between actions clear fatigue and let the next phrase start fresh. Active holds still constrain footing.
 
 The planner searches possible stances and works backward from the lowest combined cost. Execution videos informed the rules. The 1–10 ratings and placements are estimates, and players can have different preferences. Brackets, ghost steps and no-bar spins are optional. Ghost steps and freeze-switch cues add no scored notes. Actual freeze timing and pad sensitivity can vary.
 

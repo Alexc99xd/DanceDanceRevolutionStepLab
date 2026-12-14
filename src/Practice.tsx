@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, memo } from 'react'
 import {
   Chart,
   Options,
+  defaultThreshold,
   technique,
   feet,
   formatTime,
@@ -13,7 +14,7 @@ import {
   clock,
   dirs,
 } from './chart'
-import { Row, current, scoobyLimit, pace } from './solver'
+import { Row, current, measureFactors, scoobyLimit, pace } from './solver'
 import { Stage, Highway } from './Stage'
 import {
   ArrowUp,
@@ -299,6 +300,7 @@ export function sectionInfo(rows: Row[], start: number, end: number) {
   return { tag, effort: Math.max(0, ...section.map((r) => r.effort)), section }
 }
 const Comparisons = memo(function Comparisons({
+  reverse,
   c,
   m,
   opts,
@@ -306,6 +308,7 @@ const Comparisons = memo(function Comparisons({
 }: {
   c: Chart
   m: number
+  reverse: boolean
   opts: Options
   rows: Row[]
 }) {
@@ -317,6 +320,7 @@ const Comparisons = memo(function Comparisons({
         'Foot switch',
         'Scoobie',
         'Double step',
+        'Jack',
         'Freeze-switch',
         'Jump',
         'Bracket',
@@ -343,7 +347,9 @@ const Comparisons = memo(function Comparisons({
         r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
     )
     .sort((a, b) => b.rate! - a.rate!)[0]
-  const threshold = fastest?.scoobyRun ? scoobyLimit(opts.threshold) : (opts.threshold ?? 200)
+  const threshold = fastest?.scoobyRun
+    ? scoobyLimit(opts.threshold)
+    : (opts.threshold ?? defaultThreshold)
   const maxRate = fastest?.rate ?? 0
   const score = pace(30 / maxRate, threshold)
   // The planner times scored notes before inserting optional ghost steps.
@@ -366,9 +372,49 @@ const Comparisons = memo(function Comparisons({
               <b style={{ color: feet.R }}>R {travel(1)}</b> panel widths
             </span>
           </div>
+          <div className="loads">
+            {Object.entries(measureFactors(section)).map(([name, value], i) => (
+              <div key={name}>
+                <div className="line spread">
+                  <strong>{name}</strong>
+                  <b>
+                    {value.toFixed(1)}
+                    <small>/10</small>
+                  </b>
+                </div>
+                <div className="loadBar">
+                  <div
+                    style={{
+                      width: value * 10 + '%',
+                      background: ['#56d9fa', '#b19aff', '#ff92be', '#ffc370'][i],
+                    }}
+                  />
+                </div>
+                <small>
+                  {
+                    [
+                      'Foot speed and rapid taps',
+                      'Travel and body turns',
+                      'Timing and technique',
+                      'Repeated effort and jumps',
+                    ][i]
+                  }
+                </small>
+              </div>
+            ))}
+          </div>
+          <p>
+            Peak demands in this measure. Stamina builds through streams and resets after a two-beat
+            break.
+          </p>
           {pair && (
             <>
-              <ThresholdGuide threshold={threshold} pair={pair} scooby={fastest?.scoobyRun} />
+              <ThresholdGuide
+                reverse={reverse}
+                threshold={threshold}
+                pair={pair}
+                scooby={fastest?.scoobyRun}
+              />
               {score.fast && (
                 <p className="warntext">
                   Too fast to double step at your setting ·{' '}
@@ -383,7 +429,7 @@ const Comparisons = memo(function Comparisons({
         <strong>Technique counts</strong>
         <span>Measure / song</span>
         {totals
-          .filter((v, i) => i < 6 || v.hits.length)
+          .filter((v, i) => i < 7 || v.hits.length)
           .map(({ label, hits }) => (
             <div key={label}>
               {label} <b>{hits.filter(at).length}</b> / {hits.length}
@@ -612,7 +658,7 @@ export function Overview({ p, save, edit }: { p: Playback; save: () => void; edi
           Edit steps
         </button>
       </div>
-      <Comparisons c={c} m={m} rows={rows} opts={p.opts} />
+      <Comparisons reverse={p.reverse} c={c} m={m} rows={rows} opts={p.opts} />
     </section>
   )
 }

@@ -421,9 +421,11 @@ export function Stage({
         ? 'Shock · Center both feet'
         : rows[i]?.tags.includes('Freeze-switch')
           ? 'Freeze-switch · Change feet'
-          : rows[i]?.tags.includes('Ghost step')
-            ? 'Ghost step'
-            : ''
+          : rows[i]?.tags.includes('Bracket')
+            ? 'Bracket · Press both panels'
+            : rows[i]?.tags.includes('Ghost step')
+              ? 'Ghost step'
+              : ''
   const showCue = cue && time - rows[i].time < 0.35
   return (
     <section className="scene">

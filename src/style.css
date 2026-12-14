@@ -1640,9 +1640,50 @@ button .noteIcon,
 .choices button.selected:disabled {
   opacity: 0.82;
 }
-.choices button:last-child {
-  grid-column: 1/-1;
+.choices {
+  grid-template-columns: 1fr;
 }
+.choices button {
+  gap: 2px;
+  padding: 9px 12px;
+}
+.loads {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0 10px;
+}
+.loads b {
+  font-variant-numeric: tabular-nums;
+}
+.loads .line {
+  gap: 4px;
+}
+.loadBar {
+  background: #303140;
+  height: 5px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.loadBar div {
+  height: 100%;
+}
+@media (max-width: 880px) {
+  .loads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .loads {
+    font-size: 12px;
+  }
+  .loads small {
+    font-size: 11px;
+  }
+}
+
 .localstrategy > strong {
   font-size: 14px;
 }

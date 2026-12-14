@@ -11,6 +11,7 @@ import {
   Preferences,
   Timing,
   strategies,
+  defaultThreshold,
   totalBeats,
   snap,
   measure,
@@ -342,9 +343,10 @@ export function Techniques({
               <span>
                 {
                   [
-                    'Mix alternating steps, foot switches and scoobies.',
-                    'Favor the same foot when the gap allows it.',
-                    'Alternate through hard crossovers, crossunders and scoobies, even at slower speeds.',
+                    'Alternate through hard turns, scoobies and foot switches.',
+                    'Use your speed threshold to simplify slower patterns.',
+                    'Avoid tricky turns and switches unless repeating a foot gets too fast.',
+                    'Reduce travel and jumping. Use heel-toe brackets when enabled. Accuracy may suffer.',
                   ][i]
                 }
               </span>
@@ -356,12 +358,14 @@ export function Techniques({
   )
 }
 export function Settings({
+  reverse,
   opts,
   save,
   close,
   labels,
   setLabels,
 }: {
+  reverse: boolean
   opts: Options
   save: (o: Options) => void
   close: () => void
@@ -381,20 +385,20 @@ export function Settings({
       />
       <div className="setting">
         <label>
-          Double step threshold · {o.threshold ?? 200} BPM
+          Double step threshold · {o.threshold ?? defaultThreshold} BPM
           <input
             aria-label="Double step threshold"
             type="range"
             min="80"
             max="350"
             step="5"
-            value={o.threshold ?? 200}
+            value={o.threshold ?? defaultThreshold}
             onChange={(e) => set({ ...o, threshold: +e.target.value })}
           />
         </label>
-        <ThresholdGuide settings threshold={o.threshold} />
-        <button className="bare" onClick={() => set({ ...o, threshold: 200 })}>
-          Reset to 200 BPM
+        <ThresholdGuide reverse={reverse} settings threshold={o.threshold} />
+        <button className="bare" onClick={() => set({ ...o, threshold: defaultThreshold })}>
+          Reset to {defaultThreshold} BPM
         </button>
       </div>
       <div className="setting">
@@ -417,7 +421,7 @@ export function Settings({
           />
           Allow brackets
         </label>
-        <p>Use heel and toe for adjacent panels only when it saves a difficult transition.</p>
+        <p>Press two adjacent panels at the same time with the heel and toe of one foot.</p>
       </div>
       <div className="setting">
         <strong>Freeze-switches · Always allowed</strong>

@@ -18,14 +18,22 @@ export type Chart = {
   strategies?: Record<number, Preferences>
 }
 export type Foot = 'L' | 'R'
-export const strategies = ['Balanced', 'Double step', 'Play as intended'] as const
+export const strategies = [
+  'Play as intended',
+  'Balanced',
+  'Least technical',
+  'Preserve stamina',
+] as const
 export type Strategy = (typeof strategies)[number]
 export type Preferences = Strategy
 // Preserve routes saved with the earlier single or multi-choice control.
 export function technique(value: unknown): Strategy {
   const list = Array.isArray(value) ? value : [value]
-  return list.includes('Double step') || list.includes('Double steps')
-    ? 'Double step'
+  if (list.includes('Preserve stamina')) return 'Preserve stamina'
+  return list.includes('Least technical') ||
+    list.includes('Double step') ||
+    list.includes('Double steps')
+    ? 'Least technical'
     : ['Play as intended', 'Least foot strain', 'Crossovers', 'Scoobies'].some((s) => list.includes(s))
       ? 'Play as intended'
       : 'Balanced'
@@ -38,11 +46,12 @@ export type Options = {
   threshold?: number
   fun?: boolean
 }
+export const defaultThreshold = 180
 export const defaultOptions: Options = {
   strategy: 'Play as intended',
   brackets: false,
-  version: 2,
-  threshold: 200,
+  version: 3,
+  threshold: defaultThreshold,
 }
 export const dirs = ['Left', 'Down', 'Up', 'Right', 'Shock']
 export const feet = { L: '#45edf0', R: '#ff68b0' }

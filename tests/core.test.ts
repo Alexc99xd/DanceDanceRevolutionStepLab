@@ -232,7 +232,7 @@ test('pinning two hits to one foot is a double step, switching feet on one panel
   assert.ok(!rows.some((r) => r.tags.includes('Switch')))
   assert.equal(route(phrase('LL', 100)), 'LL')
   assert.equal(route(phrase('LDUR', 200)), 'LRLR')
-  assert.equal(technique(['Crossovers', 'Double steps']), 'Double step')
+  assert.equal(technique(['Crossovers', 'Double steps']), 'Least technical')
 })
 test('Bi alternates on rapid jacks, Butterfly Twist switches and Horatio clears all arrows', () => {
   const bi = solve(charts.find((c) => c.id === 'bi')! as Chart)
@@ -276,18 +276,20 @@ test('effort responds to time and actual distance, and crossed feet turn indepen
   assert.ok(shoes.every((p) => Math.abs(p.angle) > 30))
   assert.ok(Math.abs(shoes[0].angle - shoes[1].angle) > 8)
 })
-test('red to blue is even at 200 and a full-beat break halves the equivalent speed', () => {
-  const even = pace(0.15)
+test('red to blue is even at 180 and a full-beat break halves the equivalent speed', () => {
+  const even = pace(30 / 180)
   assert.equal(even.double, even.cross)
-  assert.equal(even.rate, 200)
+  assert.equal(even.rate, 180)
+  assert.equal(pace(30 / 220).double, 8.2)
+  assert.equal(pace(30 / 240).double, 9.5)
   assert.equal(pace(0.3).rate, 100)
   assert.ok(pace(0.3).double < pace(0.3).cross)
   assert.ok(pace(0.14).double > pace(0.14).cross)
   assert.equal(pace(0.14, 230).fast, false)
   assert.equal(pace(30 / 360).double, 10)
-  assert.ok(pace(0.15).under < even.cross)
+  assert.ok(pace(30 / 180).under < even.cross)
 })
-test('Healing-D-Vision alternates through the 360 BPM ending in all three modes', () => {
+test('Healing-D-Vision alternates through the 360 BPM ending in all four modes', () => {
   const c = charts.find((c) => c.id === '5651')! as Chart
   for (const strategy of strategies) {
     const run = solve(c, { ...defaultOptions, strategy }).filter((r) => r.beat >= 288 && r.beat < 320)
@@ -379,7 +381,7 @@ test('scoobie cutoff and balanced shortcuts follow the configured threshold', ()
     assert.ok(run(200).some((r) => r.tags.includes('Scoobie')))
     assert.ok(run(350).some((r) => r.tags.includes('Double step')))
     const c = phrase(s, 160)
-    const alternative = solve(c, { ...defaultOptions, strategy: 'Double step' })
+    const alternative = solve(c, { ...defaultOptions, strategy: 'Least technical' })
     assert.equal(
       solve(c).find((r) => r.tags.includes('Scoobie'))!.effort,
       alternative.find((r) => r.tags.includes('Double step'))!.effort,
@@ -432,4 +434,67 @@ test('resized 13-column Ghoststep layout retains eighth-note offsets in both the
     )
     assert.equal(c.bpm, 0)
   }
+})
+test('moving doubles cost speed and stamina while turns cost technique', () => {
+  for (const [bpm, score] of [
+    [180, 5],
+    [220, 8.2],
+    [240, 9.5],
+  ]) {
+    const c = phrase('LDR', bpm)
+    const cross = solve(c)[2]
+    c.notes[0].foot = 'L'
+    c.notes[1].foot = 'R'
+    c.notes[2].foot = 'R'
+    const twice = solve(c)[2]
+    assert.equal(twice.effort, score)
+    assert.ok(twice.factors!.Technical < cross.factors!.Technical)
+    if (bpm > 180) {
+      assert.ok(twice.factors!.Speed > cross.factors!.Speed)
+      assert.ok(twice.factors!.Stamina > cross.factors!.Stamina)
+    } else assert.equal(twice.effort, cross.effort)
+  }
+})
+test('fast planted jacks cost speed and build stamina across measures until a break', () => {
+  const jacks = (bpm: number, gap: number) => {
+    const c = phrase('LLLLLLLLLL', bpm)
+    c.notes.forEach((n) => (n.foot = 'L'))
+    c.notes[9].beat = c.notes[8].beat + gap
+    return solve(c)
+  }
+  const run = jacks(240, 0.5)
+  assert.equal(run[8].travel[0], 0)
+  assert.ok(run[8].factors!.Speed > jacks(100, 0.5)[8].factors!.Speed)
+  assert.ok(run[8].factors!.Stamina > run[2].factors!.Stamina)
+  for (const gap of [2, 4]) {
+    const fresh = jacks(240, gap)[9]
+    assert.ok(fresh.factors!.Stamina < 1)
+    assert.ok(!fresh.tags.includes('Jack'))
+  }
+})
+test('stamina mode can bracket adjacent simultaneous hits only with permission', () => {
+  const c = phrase('LDLDLDLD', 160)
+  c.notes.forEach((n, i) => (n.beat = Math.floor(i / 2) * 0.5))
+  const opts = { ...defaultOptions, strategy: 'Preserve stamina' as const }
+  const jumps = solve(c, opts),
+    brackets = solve(c, { ...opts, brackets: true })
+  assert.ok(jumps.every((r) => r.tags.includes('Jump') && !r.tags.includes('Bracket')))
+  for (const r of brackets) {
+    assert.ok(r.tags.includes('Bracket'))
+    assert.equal(r.hits[0].foot, r.hits[1].foot)
+    const p = frame(brackets, r.time, r.beat)[r.hits[0].foot === 'L' ? 0 : 1]
+    assert.deepEqual(p.lanes, [0, 1])
+    assert.equal(p.x, -0.5)
+    assert.equal(p.y, 0.5)
+  }
+  assert.ok(jumps.at(-1)!.factors!.Stamina > brackets.at(-1)!.factors!.Stamina)
+  const opposite = phrase('LR')
+  opposite.notes[1].beat = 0
+  assert.ok(solve(opposite, { ...opts, brackets: true })[0].tags.includes('Jump'))
+})
+test('least technical simplifies moderate turns but alternates when the shortcut is too fast', () => {
+  const choose = (bpm: number) =>
+    solve(phrase('LDR', bpm), { ...defaultOptions, strategy: 'Least technical' })
+  assert.ok(choose(145).some((r) => r.tags.includes('Double step')))
+  assert.ok(choose(240).some((r) => r.tags.includes('Crossover')))
 })
