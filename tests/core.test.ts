@@ -448,6 +448,7 @@ test('moving doubles cost speed and stamina while turns cost technique', () => {
     c.notes[2].foot = 'R'
     const twice = solve(c)[2]
     assert.equal(twice.effort, score)
+    assert.equal(twice.factors!.Technical, 0)
     assert.ok(twice.factors!.Technical < cross.factors!.Technical)
     if (bpm > 180) {
       assert.ok(twice.factors!.Speed > cross.factors!.Speed)
@@ -497,4 +498,54 @@ test('least technical simplifies moderate turns but alternates when the shortcut
     solve(phrase('LDR', bpm), { ...defaultOptions, strategy: 'Least technical' })
   assert.ok(choose(145).some((r) => r.tags.includes('Double step')))
   assert.ok(choose(240).some((r) => r.tags.includes('Crossover')))
+})
+test('turns and switches scale with speed, changing the turn adds technical load', () => {
+  const pinned = (pattern: string, bpm: number) => {
+    const c = phrase(pattern, bpm)
+    c.notes.forEach((n, i) => (n.foot = i % 2 ? 'R' : 'L'))
+    return solve(c)
+  }
+  for (const pattern of ['LDR', 'LUR', 'LDRL', 'DD']) {
+    const slow = pinned(pattern, 120).at(-1)!,
+      fast = pinned(pattern, 240).at(-1)!
+    assert.ok(fast.factors!.Technical > slow.factors!.Technical)
+  }
+  const chain = pinned('LDRUR', 180)
+  assert.ok(chain[2].tags.includes('Crossover'))
+  assert.ok(chain[4].tags.includes('Crossunder'))
+  assert.ok(chain[4].factors!.Technical > pinned('LUR', 180)[2].factors!.Technical)
+  const rest = phrase('LDRUR', 180)
+  rest.notes.forEach((n, i) => {
+    n.foot = i % 2 ? 'R' : 'L'
+    if (i >= 3) n.beat += 2
+  })
+  assert.ok(solve(rest)[4].factors!.Technical < chain[4].factors!.Technical)
+})
+test('candles add travel and stamina without a crossover on either side', () => {
+  for (const pattern of ['LDLULD', 'RURDRU']) {
+    const rows = solve(phrase(pattern, 180))
+    assert.deepEqual(
+      rows.map((r, i) => (r.tags.includes('Candle') ? i : -1)).filter((i) => i >= 0),
+      [3, 5],
+    )
+    const sweep = rows[3]
+    assert.equal(sweep.tags.includes('Crossover'), false)
+    assert.ok(sweep.factors!.Movement > 6)
+    assert.ok(sweep.factors!.Technical < 2)
+    assert.ok(sweep.factors!.Stamina > rows[2].factors!.Stamina)
+  }
+})
+test('jump movement follows the longer foot path and stationary jumps only cost effort', () => {
+  const c = phrase('LRLRUD', 150)
+  c.notes.forEach((n, i) => (n.beat = Math.floor(i / 2) * 0.5))
+  const rows = solve(c)
+  assert.equal(rows[1].factors!.Movement, 0)
+  assert.ok(rows[1].factors!.Stamina > rows[0].factors!.Stamina)
+  assert.ok(rows[2].factors!.Movement > 0 && rows[2].factors!.Movement < 4)
+})
+test('stamina keeps headroom for the fastest streams', () => {
+  const run = (bpm: number) => solve(phrase('LDUR'.repeat(12), bpm)).at(-1)!.factors!.Stamina
+  assert.ok(run(250) < 6)
+  assert.ok(run(350) > run(250))
+  assert.ok(run(350) < 10)
 })

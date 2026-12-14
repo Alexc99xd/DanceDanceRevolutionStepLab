@@ -468,12 +468,44 @@ export function measureFactors(rows: Row[]) {
     }
   return scores
 }
+// A candle keeps the side foot in place while the other foot sweeps
+// between Up and Down. Count each completed sweep, including mirrored runs.
+function candle(rows: Row[], i: number) {
+  if (i < 3) return false
+  const run = rows.slice(i - 3, i + 1)
+  if (
+    run.some(
+      (r, j) =>
+        r.hits.length !== 1 ||
+        r.hits[0].cue ||
+        r.hits[0].end ||
+        (j > 0 && (r.beat - run[j - 1].beat >= 2 || r.time - run[j - 1].time > 0.6)),
+    )
+  )
+    return false
+  const [anchor, from, repeat, to] = run.map((r) => r.hits[0])
+  return (
+    (anchor.lane === 0 || anchor.lane === 3) &&
+    anchor.lane === repeat.lane &&
+    anchor.foot === (anchor.lane === 0 ? 'L' : 'R') &&
+    repeat.foot === anchor.foot &&
+    from.foot === to.foot &&
+    from.foot !== anchor.foot &&
+    (from.lane === 1 || from.lane === 2) &&
+    to.lane === 3 - from.lane
+  )
+}
+
 function assess(rows: Row[], threshold = defaultThreshold) {
   let last = [-1, -1],
     fatigue = 0,
     prev: Row | undefined
   let lastScored = -Infinity
-  for (const row of rows) {
+  let turnLoad = 0,
+    lastTurn = '',
+    lastTurnTime = -Infinity
+  for (const [index, row] of rows.entries()) {
+    if (candle(rows, index)) row.tags.push('Candle')
     const dt = prev ? row.time - prev.time : 1
     const tag = (s: string) => row.tags.includes(s)
     const rest = row.beat - lastScored >= 2 && !tag('Ghost step')
@@ -495,19 +527,35 @@ function assess(rows: Row[], threshold = defaultThreshold) {
       return travel
     })
     const travel = row.travel[0] + row.travel[1]
+    const double = tag('Double step')
     const jack = tag('Jack'),
-      moving = tag('Double step') && !jack && !rest
+      moving = double && !jack && !rest
     const jump = tag('Jump'),
       stepJump = !rest && !!prev && jump !== prev.tags.includes('Jump') && dt < 0.35
-    const switchCost = clamp(0.55 * (0.5 + cadence / 12), 0.3, 1)
+    const turn = ['Scoobie', 'Crossover', 'Crossunder'].find(tag)
+    const speedScale = clamp(0.6 + cadence / 12, 0.65, 1.8)
+    // Remember turns through intervening alternating steps. A rest or a
+    // return to straightforward repeated footing ends the sequence.
+    if (rest || double || jump || row.shock || row.time - lastTurnTime > 0.8) {
+      turnLoad = 0
+      lastTurn = ''
+    }
+    turnLoad *= Math.exp(-dt / 0.7)
+    const change = !!turn && !!lastTurn && turn !== lastTurn
+    const sustained = turn ? Math.min(2.5, turnLoad * 0.75) + Number(change) * 0.65 : 0
+    if (turn) {
+      turnLoad += 1 + Math.abs(row.turn) / 360
+      lastTurn = turn
+      lastTurnTime = row.time
+    }
+    const turnWeight =
+      turn === 'Crossover' ? 0.8 : turn === 'Crossunder' ? 0.75 : turn === 'Scoobie' ? 1.15 : 0
     const technique =
-      0.7 * +tag('Crossover') +
-      0.65 * +tag('Crossunder') +
-      +tag('Scoobie') +
+      turnWeight +
       0.3 * +tag('Freeze-switch') +
       0.85 * +tag('Bracket') +
       0.2 * +tag('Shock') +
-      switchCost * +tag('Foot switch') +
+      0.55 * +tag('Foot switch') +
       0.5 * +jump +
       1.1 * +tag('Spin')
     const limit = row.scoobyRun ? scoobyLimit(threshold) : threshold
@@ -515,21 +563,38 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     // Fast jacks need repeated lifts even with zero horizontal travel.
     const repeated = jack && !rest ? clamp(4.2 * (cadence / 6) ** 1.6, 1, 10) : 0
     const speed = rounded(Math.max(0.44 * cadence + 0.49 * peak, repeated, moving ? rating.double : 0))
-    const movement = rounded(3.1 * travel + 2.6 * tilt + 1.2 * +jump)
-    const technical = rounded(4 * technique + 1.6 * tilt + 1.2 * +stepJump)
+    // Both feet move in parallel on a jump. Charge for the longer path,
+    // leaving the landing and repeated push-offs to stamina.
+    const movement = rounded(
+      jump
+        ? 2.6 * Math.max(...row.travel) + 1.3 * tilt
+        : 3.1 * travel + 2.6 * tilt + Number(tag('Candle')) + (turn ? 0.55 * speedScale : 0),
+    )
+    const technical =
+      double && !turn
+        ? 0
+        : rounded(
+            (4 * technique +
+              1.6 * tilt +
+              1.2 * Number(stepJump) +
+              sustained +
+              (turn ? 0.12 * movement : 0)) *
+              speedScale,
+          )
     // Integrate recent work across measure boundaries. A tap after a jump
     // requires a landing and immediate push-off, even on the same panel.
     const work =
       0.36 +
       0.12 * speed +
       0.09 * movement +
+      0.35 * +tag('Candle') +
       0.85 * +moving +
       0.65 * +jack +
       1.35 * +jump +
       0.75 * +stepJump +
       0.6 * +tag('Shock')
     fatigue = fatigue * Math.exp(-dt / 0.94) + work
-    const stamina = rounded(0.55 * fatigue + 0.23 * speed)
+    const stamina = rounded((0.55 * fatigue + 0.23 * speed) * 0.5)
     row.factors = { Speed: speed, Movement: movement, Technical: technical, Stamina: stamina }
     const base = 1 + 0.51 * speed + 0.21 * movement + 0.14 * technical + 0.19 * stamina + technique
     // The technique curve rates an isolated pair. Extended bursts can
@@ -539,6 +604,9 @@ function assess(rows: Row[], threshold = defaultThreshold) {
       if (moving) demand = rating.double
       else if (tag('Scoobie') || tag('Crossover')) demand = rating.cross
       else if (tag('Crossunder')) demand = rating.under
+      // Keep the calibrated tie for an ordinary scoobie entry. Extra
+      // effort from chaining turns increases above the break-even speed.
+      if (turn && !moving) demand += sustained * clamp((rating.rate - limit) / 200, 0, 0.4)
       if (moving && rating.fast)
         row.issue ??= 'Too fast to double step comfortably. Try a different entry foot.'
     }

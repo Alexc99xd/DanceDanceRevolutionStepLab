@@ -28,9 +28,9 @@ The default **Double step threshold** is 180 BPM for an eighth-note pair (167 ms
 The measure shows peak effort and the peak of each of four demands. These peaks can occur on different steps.
 
 - **Speed** tracks cadence, per-foot time and fast jacks, including taps with no sideways travel.
-- **Movement** tracks panel travel and changes in facing, including lateral moves and candles.
-- **Technical** reflects turns, brackets and switches. Technique weights include 0.70 for a crossover, 0.65 for a crossunder, 1 for a scoobie, around 0.55 for a foot switch depending on speed, 0.30 for a freeze-switch and 0.20 for a shock.
-- **Stamina** builds across measure boundaries during fast streams, jumps, step-jumps, jacks and moving doubles. Two beats between actions clear fatigue and let the next phrase start fresh. Active holds still constrain footing.
+- **Movement** tracks travel and facing changes. Jumps use the longer of the two foot paths. Candles add movement and stamina for each sweep between Up and Down while the other foot anchors a side panel.
+- **Technical** scales with speed. Crossovers (0.80), crossunders (0.75) and scoobies (1.15) build extra difficulty when chained, especially when changing from one to another. Foot switches start at 0.55, freeze-switches at 0.30 and shocks at 0.20. Straight double steps have zero technical cost. Their speed and stamina demands still count.
+- **Stamina** uses half the previous load before the 10-point cap. It builds across measure boundaries during fast streams, jumps, step-jumps, jacks and moving doubles. Two beats between actions clear fatigue and let the next phrase start fresh. Active holds still constrain footing.
 
 The planner searches possible stances and works backward from the lowest combined cost. Execution videos informed the rules. The 1–10 ratings and placements are estimates, and players can have different preferences. Brackets, ghost steps and no-bar spins are optional. Ghost steps and freeze-switch cues add no scored notes. Actual freeze timing and pad sensitivity can vary.
 

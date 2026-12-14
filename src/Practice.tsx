@@ -265,6 +265,7 @@ export const hint: Record<string, string> = {
   Spin: 'No bar · Turn through the four panels and finish facing forward.',
   Crossunder: 'Keep one foot on Up. Pass the other behind it to the opposite side.',
   Crossover: 'Let the moving foot cross to the opposite side. Keep the other foot planted.',
+  Candle: 'Keep the side foot planted and move the other foot between Down and Up.',
   Scoobie: 'Cross both feet briefly, then step out through the next vertical panel.',
   'Double step': 'Hit two steps in a row with the same foot, L then L or R then R.',
   Hold: 'Keep pressure on the striped panel through the tail.',
@@ -290,6 +291,7 @@ export function sectionInfo(rows: Row[], start: number, end: number) {
       'Scoobie',
       'Crossunder',
       'Crossover',
+      'Candle',
       'Double step',
       'Ghost step',
       'Reset',
@@ -322,6 +324,7 @@ const Comparisons = memo(function Comparisons({
         'Double step',
         'Jack',
         'Freeze-switch',
+        'Candle',
         'Jump',
         'Bracket',
         'Shock',
@@ -395,7 +398,7 @@ const Comparisons = memo(function Comparisons({
                     [
                       'Foot speed and rapid taps',
                       'Travel and body turns',
-                      'Timing and technique',
+                      'Turn speed and switches',
                       'Repeated effort and jumps',
                     ][i]
                   }
