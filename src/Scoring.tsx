@@ -1,0 +1,174 @@
+import { defaultThreshold } from './chart'
+import { Row, measureScores, staminaWeights, techniqueWeights, scoobyLimit } from './solver'
+
+export function Scoring({
+  rows,
+  measure,
+  first,
+  threshold = defaultThreshold,
+}: {
+  rows: Row[]
+  measure: number
+  first: number
+  threshold?: number
+}) {
+  const { before, now, weighted, blend } = measureScores(rows, measure - first)
+  return (
+    <article className="scoring">
+      <section className="card">
+        <h2>Measure {measure} · How the score adds up</h2>
+        <p>
+          Each column uses the hardest moment for each rating. The peaks can happen on different steps.
+          Ratings are estimates on a scale from 0 to 10.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Rating</th>
+              <th>Previous</th>
+              <th>Current</th>
+              <th>Displayed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(Object.keys(now) as (keyof typeof now)[]).map((key) => (
+              <tr key={key}>
+                <th>{key}</th>
+                <td>{measure === first ? '—' : before[key].toFixed(1)}</td>
+                <td>{now[key].toFixed(1)}</td>
+                <td>{weighted[key].toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          {blend ? 'Displayed = (2 × current + previous) ÷ 3.' : 'Only the current peak counts here.'}{' '}
+          The first measure and a gap of two beats or more start a fresh average. Empty measures score
+          zero. Review cards show the peak for their entire range.
+        </p>
+      </section>
+      <div className="scoreGrid">
+        <section className="card">
+          <h3>Speed</h3>
+          <p>
+            Quick taps matter even if the foot stays on one panel. A foot that just moved has less time
+            to reach its next arrow.
+          </p>
+          <p>
+            Start with 0.31 × steps per second + 0.37 × the faster foot’s travel rate. Use the higher
+            score if a jack or 85% of the moving double step rating demands more.
+          </p>
+          <details>
+            <summary>Foot speed and doubles</summary>
+            <p>
+              Each foot’s rate is (travel + 0.39) ÷ seconds since that foot last acted. The minimum
+              intervals are 45 ms per foot and 55 ms per step. Jacks score 3.5 × (steps per second ÷ 6)
+              raised to 1.6.
+            </p>
+            <p>
+              Your crossover break-even point is {threshold} BPM in eighth notes. Scoobies use{' '}
+              {scoobyLimit(threshold)} BPM. Divide 30 by the gap in seconds to get the equivalent BPM.
+              Divide that BPM by the break-even point to get the speed ratio.
+            </p>
+            <p>
+              Below the threshold, doubles score 5 × ratio raised to 1.48. Above it, multiply the excess
+              ratio by 180. Each of the first 40 units adds 0.08 to 5, then each unit adds 0.065. Least
+              technical and Preserve stamina use your setting for scoring and warnings only.
+            </p>
+          </details>
+        </section>
+        <section className="card">
+          <h3>Movement</h3>
+          <p>
+            Foot travel uses 64% of the distance between panel centers to reflect a compact stance. A
+            half turn counts as 1 unit of rotation.
+          </p>
+          <p>
+            Steps score 1.55 × total travel + 1.5 × rotation. Candles add 3.4 for a sweep between Up and
+            Down. Crossovers, crossunders and scoobies add 1.5 × the speed multiplier.
+          </p>
+          <p>
+            Jumps and shocks use 1.35 × the longer foot path + rotation. A stationary jump facing forward
+            can cost zero movement.
+          </p>
+          <p>
+            Sustained twists add 3.1 × turn load, or 1.3 × on jumps and shocks. Each step adds (degrees
+            turned beyond 45° ÷ 135) × (1 + rotation) to that load. It decays to 37% in 0.56 seconds.
+          </p>
+        </section>
+        <section className="card">
+          <h3>Technical</h3>
+          <p>
+            Shocks, ordinary jumps and straight double steps add zero. Quick jump sequences, step-jumps
+            and changes between turns take more coordination.
+          </p>
+          <div className="weights">
+            {Object.entries(techniqueWeights).map(([name, value]) => (
+              <div key={name}>
+                {name}
+                <b>+{value.toFixed(2)}</b>
+              </div>
+            ))}
+          </div>
+          <details>
+            <summary>Speed multiplier and combinations</summary>
+            <p>
+              Multiply the listed weights by 4. Add 1.6 × rotation on non-jumps. Step-to-jump and
+              jump-to-step gaps under 350 ms add 1.2. Repeated jumps add up to 1.5 as the gap shrinks
+              from 300 to 150 ms. Freeze-switches add up to 1 more as the next gap falls from 250 to 100
+              ms.
+            </p>
+            <p>
+              Turns add 12% of movement, up to 2.5 for recent turns, and 0.65 for changing turn type.
+              Multiply the sum by 0.6 + steps per second ÷ 12, limited to 0.65–1.8.
+            </p>
+          </details>
+        </section>
+        <section className="card">
+          <h3>Stamina</h3>
+          <p>
+            Easy alternating steps contribute little. Harder runs build fatigue over successive measures.
+            Two beats of rest clear it. Steps during a freeze cost 45% less work. Sustaining a moderate
+            pace gives a small, capped bonus.
+          </p>
+          <p>
+            Each step adds 0.12 for each speed point above 2 and 0.09 for each movement point above 2,
+            plus the work below.
+          </p>
+          <div className="weights">
+            {Object.entries(staminaWeights).map(([name, value]) => (
+              <div key={name}>
+                {name}
+                <b>+{value.toFixed(2)}</b>
+              </div>
+            ))}
+          </div>
+          <details>
+            <summary>Fatigue and recovery</summary>
+            <p>
+              Short fatigue includes all work. Longer fatigue counts only the part above 0.25 per step.
+              Both decay continuously, retaining about 37% after 0.94 seconds and 4 seconds respectively.
+            </p>
+            <p>
+              Burst = 0.395 × short fatigue + 0.10 × speed points above 2. Add 65% of the burst above 5.
+              Longer fatigue adds 6% of its value, capped at 25% of the burst or 1.5 points, whichever is
+              lower.
+            </p>
+          </details>
+        </section>
+      </div>
+      <section className="card">
+        <h3>Overall effort</h3>
+        <p>
+          For each step, start with 1 + 51% of speed + 21% of movement + 14% of technical + 19% of
+          stamina + the listed technique weights. These coefficients are independent.
+        </p>
+        <p>
+          Moving doubles use their speed curve. Crossovers and scoobies use 5 × speed ratio raised to
+          0.7, with a 0.05 discount for crossunders. Sustained turns above the threshold add a bonus.
+          Effort is at least the jack score or 78% of stamina plus 16% of speed, whichever is higher.
+        </p>
+      </section>
+    </article>
+  )
+}

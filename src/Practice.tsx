@@ -14,7 +14,7 @@ import {
   clock,
   dirs,
 } from './chart'
-import { Row, current, measureFactors, scoobyLimit, pace } from './solver'
+import { Row, current, measureScores, overLimit, scoobyLimit, pace } from './solver'
 import { Stage, Highway } from './Stage'
 import {
   ArrowUp,
@@ -342,14 +342,18 @@ const Comparisons = memo(function Comparisons({
   const selected = technique(c.strategies?.[m] ?? opts.strategy)
   const section = rows.filter(at)
   const travel = (i: number) => section.reduce((sum, r) => sum + r.travel[i], 0).toFixed(1)
-  const fastest = section
-    .filter(
-      (r) =>
-        r.rate &&
-        !r.tags.includes('Jack') &&
-        r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
-    )
-    .sort((a, b) => b.rate! - a.rate!)[0]
+  const { weighted, blend } = measureScores(rows, m)
+  const outside = section.find((r) => overLimit(r, opts.threshold))
+  const fastest =
+    outside ??
+    section
+      .filter(
+        (r) =>
+          r.rate &&
+          !r.tags.includes('Jack') &&
+          r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
+      )
+      .sort((a, b) => b.rate! - a.rate!)[0]
   const threshold = fastest?.scoobyRun
     ? scoobyLimit(opts.threshold)
     : (opts.threshold ?? defaultThreshold)
@@ -359,7 +363,7 @@ const Comparisons = memo(function Comparisons({
   let previous = fastest ? rows.indexOf(fastest) - 1 : -1
   while (previous >= 0 && rows[previous].hits[0]?.cue === 'ghost') previous--
   const pair =
-    previous >= 0 && at(rows[previous])
+    previous >= 0 && (outside || at(rows[previous]))
       ? { first: rows[previous].hits[0], second: fastest.hits[0], rate: maxRate }
       : undefined
   return (
@@ -371,57 +375,65 @@ const Comparisons = memo(function Comparisons({
               Measure {m + c.first} · {selected}
             </strong>
             <span>
-              Estimated travel · <b style={{ color: feet.L }}>L {travel(0)}</b> ·{' '}
+              Travel · <b style={{ color: feet.L }}>L {travel(0)}</b> ·{' '}
               <b style={{ color: feet.R }}>R {travel(1)}</b> panel widths
             </span>
           </div>
           <div className="loads">
-            {Object.entries(measureFactors(section)).map(([name, value], i) => (
-              <div key={name}>
-                <div className="line spread">
-                  <strong>{name}</strong>
-                  <b>
-                    {value.toFixed(1)}
-                    <small>/10</small>
-                  </b>
+            {Object.entries(weighted)
+              .filter(([k]) => k !== 'Effort')
+              .map(([name, value], i) => (
+                <div key={name}>
+                  <div className="line spread">
+                    <strong>{name}</strong>
+                    <b>
+                      {value.toFixed(1)}
+                      <small>/10</small>
+                    </b>
+                  </div>
+                  <div className="loadBar">
+                    <div
+                      style={{
+                        width: value * 10 + '%',
+                        background: ['#56d9fa', '#b19aff', '#ff92be', '#ffc370'][i],
+                      }}
+                    />
+                  </div>
+                  <small>
+                    {
+                      [
+                        'Foot speed and rapid taps',
+                        'Travel and body turns',
+                        'Turn speed and switches',
+                        'Repeated effort and jumps',
+                      ][i]
+                    }
+                  </small>
                 </div>
-                <div className="loadBar">
-                  <div
-                    style={{
-                      width: value * 10 + '%',
-                      background: ['#56d9fa', '#b19aff', '#ff92be', '#ffc370'][i],
-                    }}
-                  />
-                </div>
-                <small>
-                  {
-                    [
-                      'Foot speed and rapid taps',
-                      'Travel and body turns',
-                      'Turn speed and switches',
-                      'Repeated effort and jumps',
-                    ][i]
-                  }
-                </small>
-              </div>
-            ))}
+              ))}
           </div>
           <p>
-            Peak demands in this measure. Stamina builds through streams and resets after a two-beat
-            break.
+            {blend
+              ? 'Two-thirds of this measure’s peak and one-third of the previous peak.'
+              : 'Current measure peaks. A two-beat break resets the average.'}
           </p>
           {pair && (
             <>
-              <ThresholdGuide
-                reverse={reverse}
-                threshold={threshold}
-                pair={pair}
-                scooby={fastest?.scoobyRun}
-              />
+              <details className="intervalDetails">
+                <summary>Double step timing</summary>
+                <ThresholdGuide
+                  reverse={reverse}
+                  threshold={threshold}
+                  pair={pair}
+                  scooby={fastest?.scoobyRun}
+                />
+              </details>
               {score.fast && (
                 <p className="warntext">
-                  Too fast to double step at your setting ·{' '}
-                  <strong>Double step {score.double}/10</strong> (estimate)
+                  {outside
+                    ? 'Double step outside your range · ' + maxRate + ' BPM in eighth notes'
+                    : 'Too fast to double step at your setting'}{' '}
+                  · <strong>Double step {score.double}/10</strong> (estimate)
                 </p>
               )}
             </>
@@ -524,7 +536,8 @@ export function Overview({ p, save, edit }: { p: Playback; save: () => void; edi
   }, [])
   const count = Math.min(length / 4, Math.max(3, Math.floor(width / 106)))
   const first = clamp(offset ?? m - Math.floor(count / 3), 0, length / 4 - count)
-  const { tag, effort, section } = sectionInfo(rows, m * 4, m * 4 + 4)
+  const { tag, section } = sectionInfo(rows, m * 4, m * 4 + 4)
+  const effort = useMemo(() => measureScores(rows, m).weighted.Effort, [rows, m])
   const now = rows[current(rows, time)]
   useEffect(() => setOffset(null), [m, c.id])
   function skip(b: number) {

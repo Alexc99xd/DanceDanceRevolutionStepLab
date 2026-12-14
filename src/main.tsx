@@ -1,3 +1,5 @@
+import { Scoring } from './Scoring'
+import { ChartNoAxesColumn } from 'lucide-react'
 import { decodeGuide, Published, routeKey } from './guides'
 import { turned, turns, Turn } from './chart'
 import { GuideDialog } from './Dialogs'
@@ -40,8 +42,8 @@ import { Import, TimingForm, Settings, Help, Library } from './Dialogs'
 
 const defaults = (samples as Chart[]).sort((a, b) => Number(b.id === '5650') - Number(a.id === '5650'))
 type ModalType = 'seed' | 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
-const pages = ['Practice', 'Chart editor', 'Review deck']
-const icons = [PlayCircle, Grid2X2, Layers]
+const pages = ['Practice', 'Chart editor', 'Review deck', 'Scoring']
+const icons = [PlayCircle, Grid2X2, Layers, ChartNoAxesColumn]
 function useStored<T>(key: string, initial: () => T, migrate?: (saved: T) => T) {
   const [v, set] = useState<T>(() => {
     try {
@@ -456,11 +458,12 @@ function App() {
           <small>{c.guide ?? (c.source === 'Seed' ? 'Shared guide' : technique(opts.strategy))}</small>
           <small>Audio (coming soon)</small>
         </div>
+        {page === 3 && <Scoring rows={rows} measure={m} first={c.first} threshold={opts.threshold} />}
         {page === 0 && (
-          <>
+          <div className="practiceDesk">
             <Player {...p} />
             <Overview p={p} save={showSave} edit={() => nav(1)} />
-          </>
+          </div>
         )}
         {page === 1 && (
           <Editor

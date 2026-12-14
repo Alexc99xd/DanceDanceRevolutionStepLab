@@ -1,6 +1,6 @@
 import { encodeGuide, decodeGuide } from '../src/guides'
 import { turned, turns } from '../src/chart'
-import { scoobyLimit } from '../src/solver'
+import { scoobyLimit, measureScores } from '../src/solver'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -548,4 +548,67 @@ test('stamina keeps headroom for the fastest streams', () => {
   assert.ok(run(250) < 6)
   assert.ok(run(350) > run(250))
   assert.ok(run(350) < 10)
+})
+test('slow alternating steps recover while demanding streams can reach ten', () => {
+  const peak = (s: string, bpm: number) =>
+    Math.max(...solve(phrase(s.repeat(24), bpm)).map((r) => r.factors!.Stamina))
+  assert.ok(peak('LR', 100) <= 0.5)
+  assert.equal(peak('LDUR', 480), 10)
+})
+test('jumps have no baseline technique but fast jumps and step jumps add coordination', () => {
+  const c = phrase('LRUDLRL', 120)
+  c.notes.forEach((n, i) => (n.beat = Math.floor(i / 2)))
+  const slow = solve(c)
+  assert.ok(slow.slice(0, 3).every((r) => r.factors!.Technical === 0))
+  c.bpm = 360
+  const fast = solve(c)
+  assert.ok(fast[1].factors!.Technical > 0)
+  assert.ok(fast[3].factors!.Technical > 0)
+})
+test('measure averages weight only the previous peak and reset across breaks', () => {
+  const rows = solve(phrase('LR'.repeat(12)))
+  for (const r of rows) r.effort = r.factors!.Speed = [9, 3, 6][Math.floor(r.beat / 4)]
+  assert.equal(measureScores(rows, 0).weighted.Effort, 9)
+  assert.equal(measureScores(rows, 1).weighted.Speed, 5)
+  assert.equal(measureScores(rows, 2).weighted.Effort, 5)
+  assert.equal(
+    measureScores(
+      rows.filter((r) => r.beat <= 2 || r.beat >= 4),
+      1,
+    ).weighted.Speed,
+    3,
+  )
+  assert.equal(measureScores(rows, 3).weighted.Effort, 0)
+})
+test('least technical and stamina routes ignore the slider, but warn on real out-of-range doubles', () => {
+  for (const strategy of ['Least technical', 'Preserve stamina'] as const) {
+    const c = phrase('LDRLURLDRLUR', 160)
+    const run = (threshold: number) => solve(c, { ...defaultOptions, strategy, threshold })
+    assert.deepEqual(
+      run(80).map((r) => r.pos),
+      run(350).map((r) => r.pos),
+    )
+    c.notes[0].foot = 'L'
+    c.notes[1].foot = 'L'
+    assert.match(run(80)[1].issue ?? '', /outside your range/)
+    assert.ok(!run(350)[1].issue)
+  }
+})
+
+test('sustained twists max out movement in Lachryma without inflating adjacent steps', () => {
+  const chart = charts.find((c) => c.id === '5659')! as Chart
+  const rows = solve(chart)
+  for (let m = 104; m <= 109; m++)
+    assert.equal(measureScores(rows, m - chart.first).weighted.Movement, 10)
+  assert.ok(solve(phrase('LD'))[1].factors!.Movement < 3)
+})
+test('medium streams plateau and freezes ease the load on the other foot', () => {
+  const run = solve(phrase('LDUR'.repeat(48), 250))
+  const stamina = (i: number) => run.at(i)!.factors!.Stamina
+  assert.ok(stamina(-1) < 6 && Math.abs(stamina(-1) - stamina(-33)) <= 0.2)
+  const c = phrase('LRRRRRRRRRRR', 190)
+  c.notes.forEach((n, i) => (n.foot = i ? 'R' : 'L'))
+  const plain = solve(c).at(-1)!.factors!.Stamina
+  c.notes[0].end = 6
+  assert.ok(solve(c).at(-1)!.factors!.Stamina < plain)
 })

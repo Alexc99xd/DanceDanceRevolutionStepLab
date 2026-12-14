@@ -2015,3 +2015,332 @@ dialog a {
     font-size: 13px;
   }
 }
+.scoring,
+.scoreGrid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.scoreGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.scoring .card {
+  padding: 22px;
+  min-width: 0;
+}
+.scoring h2,
+.scoring h3 {
+  margin: 0 0 12px;
+}
+.scoreGrid section:nth-child(1) h3 {
+  color: #56d9fa;
+}
+.scoreGrid section:nth-child(2) h3 {
+  color: #b19aff;
+}
+.scoreGrid section:nth-child(3) h3 {
+  color: #ff92be;
+}
+.scoreGrid section:nth-child(4) h3 {
+  color: #ffc370;
+}
+.scoring p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #c7c8d7;
+  margin: 10px 0;
+}
+.scoring table {
+  width: 100%;
+  font-size: 14px;
+  text-align: right;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.scoring th,
+.scoring td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.scoring th:first-child {
+  text-align: left;
+}
+.scoring tr > :last-child {
+  color: #cdb7ff;
+  font-weight: 650;
+}
+.scoring summary {
+  cursor: pointer;
+  color: #cdb7ff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.weights {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 18px;
+  margin: 14px 0;
+  font-size: 13px;
+}
+.weights div {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.weights b {
+  color: #cdb7ff;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1080px) and (min-width: 681px) {
+  nav {
+    margin-left: 20px;
+    gap: 12px;
+  }
+  nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .scoreGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 530px) {
+  .headerinner nav button svg {
+    display: none;
+  }
+  .scoring .card {
+    padding: 14px;
+  }
+  .scoring table,
+  .weights {
+    font-size: 12px;
+  }
+  .scoring td,
+  .scoring th {
+    padding: 7px 2px;
+  }
+}
+@media (max-width: 360px) {
+  .headerinner nav button {
+    font-size: 11px;
+  }
+  .weights {
+    grid-template-columns: 1fr;
+  }
+}
+
+.intervalDetails summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+}
+@media (min-width: 1100px) {
+  .shell:has(.practiceDesk) {
+    width: min(97%, 1580px);
+  }
+  body:has(.practiceDesk) .headerinner {
+    height: 56px;
+  }
+  .shell:has(.practiceDesk) .song {
+    margin: 9px 0;
+  }
+  .shell:has(.practiceDesk) :is(.art, .songselect img) {
+    width: 52px;
+    height: 52px;
+  }
+  .shell:has(.practiceDesk) .guideBar {
+    margin-bottom: 9px;
+  }
+  .practiceDesk {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(500px, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .practiceDesk .player:not(.full) .screens {
+    height: clamp(425px, calc(100svh - 272px), min(760px, 45vw));
+  }
+  .practiceDesk .controls {
+    padding: 4px 9px 10px;
+    container-type: inline-size;
+  }
+  .practiceDesk .selectlike {
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .practiceDesk .times {
+    margin: 0 2px;
+  }
+  @container (max-width:710px) {
+    .practiceDesk .modes button:not(.icon) svg {
+      display: none;
+    }
+    .practiceDesk .modes button:not(.icon),
+    .practiceDesk .selectlike {
+      font-size: 12px;
+      gap: 2px;
+    }
+    .practiceDesk .mainplay {
+      width: 38px;
+      min-height: 38px;
+    }
+    .practiceDesk .transport .icon {
+      width: 28px;
+      min-width: 28px;
+    }
+  }
+  @container (max-width:615px) {
+    .practiceDesk .scrollChoice span {
+      font-size: 0;
+    }
+    .practiceDesk .scrollChoice span:after {
+      content: 'Scroll';
+      font-size: 11px;
+    }
+    .practiceDesk .times span,
+    .practiceDesk .times em {
+      display: none;
+    }
+  }
+  .practiceDesk :is(.controlrow, .modes, .transport) {
+    gap: 4px;
+    margin: 0;
+  }
+  .practiceDesk .controlrow {
+    flex-wrap: wrap;
+  }
+  .practiceDesk .controls .icon {
+    width: 32px;
+    min-width: 32px;
+    padding: 3px;
+  }
+  .practiceDesk .modes button:not(.icon) {
+    padding: 6px;
+  }
+  .practiceDesk .overview {
+    margin: 0;
+    padding: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 172px;
+    gap: 12px 16px;
+  }
+  .practiceDesk .overview > * {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  .practiceDesk .overview .line {
+    gap: 5px;
+  }
+  .practiceDesk .title svg {
+    display: none;
+  }
+  .practiceDesk .overview h2 {
+    font-size: 16px;
+  }
+  .practiceDesk .overview .tight button {
+    min-height: 32px;
+    padding: 5px;
+    margin: 0;
+  }
+  .practiceDesk .overview .tight .icon {
+    width: 30px;
+  }
+  .practiceDesk .overview .mini {
+    grid-area: 2/1;
+    margin: 0;
+  }
+  .practiceDesk .compare {
+    display: contents;
+    font-size: 13px;
+  }
+  .practiceDesk .compare > * {
+    grid-column: 1/-1;
+    min-width: 0;
+    margin: 0;
+  }
+  .practiceDesk .loads {
+    grid-area: 2/2;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    align-content: space-between;
+  }
+  .practiceDesk .loads small:not(b small) {
+    display: none;
+  }
+  .practiceDesk .analysis {
+    margin: 0;
+    padding-top: 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .practiceDesk .analysis > div:first-child {
+    max-width: none;
+  }
+  .practiceDesk .analysis > button {
+    grid-area: 1/2;
+    font-size: 13px;
+    padding: 6px;
+  }
+  .practiceDesk .analysis p {
+    margin: 4px 0 0;
+  }
+  .practiceDesk .steps {
+    grid-column: 1/-1;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .practiceDesk .steps button {
+    min-width: fit-content;
+    padding: 2px;
+    flex-direction: row;
+  }
+  .practiceDesk .techCounts {
+    padding-top: 9px;
+    gap: 5px 10px;
+  }
+  .practiceDesk .techCounts strong {
+    font-size: 13px;
+  }
+  .practiceDesk .compare > p {
+    font-size: 12px;
+  }
+  .practiceDesk .overview:not(:has(.loads)) .mini {
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 1100px) and (max-height: 820px) {
+  .practiceDesk .techCounts {
+    gap: 4px 8px;
+    font-size: 11.5px;
+  }
+  .practiceDesk .overview {
+    row-gap: 6px;
+    padding: 10px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .practiceDesk .player:not(.full) .laneView {
+    max-width: 57%;
+  }
+}
+@media (min-width: 1100px) and (max-height: 760px) {
+  .practiceDesk .compare > p:not(.warntext) {
+    display: none;
+  }
+  .practiceDesk .analysis p {
+    line-height: 1.25;
+    font-size: 12px;
+  }
+  .practiceDesk .compare > .line {
+    font-size: 12px;
+  }
+  .practiceDesk .overview {
+    row-gap: 5px;
+  }
+}

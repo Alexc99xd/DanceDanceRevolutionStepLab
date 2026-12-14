@@ -83,7 +83,26 @@ try {
     'Technical',
     'Stamina',
   ])
+  for (const [width, height] of [
+    [1366, 768],
+    [1280, 870],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForFunction(() => {
+      const rect = (s) => document.querySelector(s).getBoundingClientRect()
+      return (
+        rect('.mini').right <= rect('.loads').left &&
+        rect('.mini').top === rect('.loads').top &&
+        Math.max(rect('.overview').bottom, rect('.player').bottom) <= innerHeight
+      )
+    })
+  }
   await snap('practice')
+  await go('Scoring')
+  assert.equal(await page.locator('.scoring tbody tr').count(), 5)
+  await page.getByText('Fatigue and recovery', { exact: true }).click()
+  await snap('scoring')
+  await go('Practice')
   await page.getByLabel('Player view').selectOption('Bar view')
   await page.getByLabel('Player holding the support bar').waitFor()
   await snap('bar')

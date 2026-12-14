@@ -396,6 +396,12 @@ export function Settings({
             onChange={(e) => set({ ...o, threshold: +e.target.value })}
           />
         </label>
+        {(o.strategy === 'Least technical' || o.strategy === 'Preserve stamina') && (
+          <p>
+            This playstyle uses your threshold only for scoring and warnings. Moving the slider keeps the
+            same foot choices.
+          </p>
+        )}
         <ThresholdGuide reverse={reverse} settings threshold={o.threshold} />
         <button className="bare" onClick={() => set({ ...o, threshold: defaultThreshold })}>
           Reset to {defaultThreshold} BPM
