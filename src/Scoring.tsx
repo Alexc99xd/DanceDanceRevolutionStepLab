@@ -84,16 +84,24 @@ export function Scoring({
             half turn counts as 1 unit of rotation.
           </p>
           <p>
-            Steps score 1.55 × total travel + 1.5 × rotation. Candles add 3.4 for a sweep between Up and
-            Down. Crossovers, crossunders and scoobies add 1.5 × the speed multiplier.
+            A planted foot tapping in place adds no travel. If neither foot moves and your facing stays
+            the same, movement is zero. A short step under one panel width counts at 55% when you stay
+            within 45° of forward and rotate at most 45° without crossing.
           </p>
           <p>
-            Jumps and shocks use 1.35 × the longer foot path + rotation. A stationary jump facing forward
-            can cost zero movement.
+            Add the current stride to 28% of recent strides, including this one. Each retains 37% of its
+            weight after 0.65 seconds. Jumps and shocks use the longer leg path at full weight. Other
+            steps use both paths combined.
           </p>
           <p>
-            Sustained twists add 3.1 × turn load, or 1.3 × on jumps and shocks. Each step adds (degrees
-            turned beyond 45° ÷ 135) × (1 + rotation) to that load. It decays to 37% in 0.56 seconds.
+            Add rotation × 0.7 for compact steps, × 1 for jumps and shocks, or × 1.5 otherwise. Candles
+            add 3.7 per sweep. Crossovers, crossunders and scoobies add 1.5 × the speed multiplier on
+            single steps.
+          </p>
+          <p>
+            Twists add 3.1 × turn load, or 1.3 × on jumps and shocks. Each change of footing adds
+            (degrees turned beyond 45° ÷ 135) × (1 + rotation) to that load. It decays to 37% in 0.56
+            seconds.
           </p>
         </section>
         <section className="card">
@@ -128,8 +136,9 @@ export function Scoring({
           <h3>Stamina</h3>
           <p>
             Easy alternating steps contribute little. Harder runs build fatigue over successive measures.
-            Two beats of rest clear it. Steps during a freeze cost 45% less work. Sustaining a moderate
-            pace gives a small, capped bonus.
+            Two beats of rest clear it. A freeze reduces work by 45%, or just 10% when the free foot
+            double steps between panels. Repeated jumps add the listed bonus plus up to 1.2 as the gap
+            drops from 300 to 150 ms.
           </p>
           <p>
             Each step adds 0.12 for each speed point above 2 and 0.09 for each movement point above 2,
@@ -145,6 +154,12 @@ export function Scoring({
           </div>
           <details>
             <summary>Fatigue and recovery</summary>
+            <p>
+              Use the higher of the burst calculation below and the stream score. Each action after the
+              first adds 0.21 × max(0, 1 − 3.5 × gap in seconds) to the stream score, with the same
+              freeze discount. Only 37% remains after 5 seconds. This lets long drills build stamina even
+              with no travel, while slower streams level off sooner.
+            </p>
             <p>
               Short fatigue includes all work. Longer fatigue counts only the part above 0.25 per step.
               Both decay continuously, retaining about 37% after 0.94 seconds and 4 seconds respectively.

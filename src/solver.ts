@@ -499,6 +499,7 @@ export function measureScores(rows: Row[], index: number) {
 
 export const staminaWeights = {
   Jump: 1.35,
+  'Repeated jump': 0.35,
   'Moving double': 0.85,
   'Step-jump': 0.75,
   Jack: 0.65,
@@ -554,6 +555,8 @@ function assess(rows: Row[], threshold = defaultThreshold) {
   let last = [-1, -1],
     fatigue = 0,
     sustainedWork = 0,
+    stream = 0,
+    recentTravel = 0,
     prev: Row | undefined
   let lastScored = -Infinity
   let twist = 0,
@@ -569,6 +572,8 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     if (rest) {
       fatigue = 0
       twist = 0
+      stream = 0
+      recentTravel = 0
       sustainedWork = 0
       last = [-1, -1]
     }
@@ -629,16 +634,27 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     )
     // Accumulate time spent facing sideways and turning through the back.
     const side = Math.max(0, Math.abs(row.turn) - 45) / 135
-    twist = twist * Math.exp(-dt / 0.56) + side * (1 + tilt)
-    const movement = rounded(
-      jump || row.shock
-        ? 1.35 * Math.max(...row.travel) + tilt + 1.3 * twist
-        : 1.55 * travel +
-            1.5 * tilt +
-            3.4 * Number(tag('Candle')) +
-            (turn ? 1.5 * speedScale : 0) +
-            3.1 * twist,
-    )
+    // A planted drill can keep the same sideways stance indefinitely.
+    // Only a change in footing builds new twist or travel demand.
+    const planted = travel === 0 && tilt === 0
+    twist = twist * Math.exp(-dt / 0.56) + (planted ? 0 : side * (1 + tilt))
+    const landing = jump || row.shock
+    const path = landing ? Math.max(...row.travel) : travel
+    const compact = !turn && !landing && path < 1 && Math.abs(row.turn) <= 45 && tilt <= 0.25
+    const stride = path * (compact ? 0.55 : 1)
+    recentTravel = recentTravel * Math.exp(-dt / 0.65) + stride
+    const movement = planted
+      ? 0
+      : rounded(
+          stride +
+            0.28 * recentTravel +
+            (landing
+              ? tilt + 1.3 * twist
+              : (compact ? 0.7 : 1.5) * tilt +
+                3.7 * Number(tag('Candle')) +
+                (turn ? 1.5 * speedScale : 0) +
+                3.1 * twist),
+        )
     const follow = tag('Freeze-switch')
       ? clamp((0.25 - (rows[index + 1]?.time ?? Infinity) + row.time) / 0.15, 0, 1)
       : 0
@@ -664,18 +680,26 @@ function assess(rows: Row[], threshold = defaultThreshold) {
       staminaWeights['Moving double'] * +moving +
       staminaWeights.Jack * +jack +
       staminaWeights.Jump * +jump +
+      (jump && prev?.tags.includes('Jump') && !rest
+        ? staminaWeights['Repeated jump'] + 1.2 * fastJump
+        : 0) +
       staminaWeights['Step-jump'] * +stepJump +
       staminaWeights.Shock * +tag('Shock')
     const holding = heldUntil > row.beat
     for (const hit of row.hits) heldUntil = Math.max(heldUntil, hit.end ?? -Infinity)
-    const exertion = holding ? work * 0.55 : work
+    // A freeze lets one leg rest, but the free leg may still be shuttling.
+    const relief = holding ? (moving ? 0.9 : 0.55) : 1
+    const exertion = work * relief
+    // Count excess taps over a relaxed pace. The decaying window bounds
+    // slow streams while giving long, fast drills credit even at zero travel.
+    stream = stream * Math.exp(-dt / 5) + (rest ? 0 : relief * Math.max(0, 1 - 3.5 * dt))
     fatigue = fatigue * Math.exp(-dt / 0.94) + exertion
     // Duration adds a bounded bonus proportional to recent work. A steady
     // moderate stream plateaus well below a dense, high-impact sequence.
     sustainedWork = sustainedWork * Math.exp(-dt / 4) + Math.max(0, exertion - 0.25)
     const burst = 0.395 * fatigue + 0.1 * Math.max(0, speed - 2)
     const bonus = Math.min(1.5, burst * 0.25, sustainedWork * 0.06)
-    const stamina = rounded(burst + bonus + 0.65 * Math.max(0, burst - 5))
+    const stamina = rounded(Math.max(0.21 * stream, burst + bonus + 0.65 * Math.max(0, burst - 5)))
     row.factors = { Speed: speed, Movement: movement, Technical: technical, Stamina: stamina }
     const base = 1 + 0.51 * speed + 0.21 * movement + 0.14 * technical + 0.19 * stamina + technique
     // The technique curve rates an isolated pair. Extended bursts can

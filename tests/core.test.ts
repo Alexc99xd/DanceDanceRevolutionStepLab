@@ -612,3 +612,36 @@ test('medium streams plateau and freezes ease the load on the other foot', () =>
   c.notes[0].end = 6
   assert.ok(solve(c).at(-1)!.factors!.Stamina < plain)
 })
+
+test('a planted drill builds stamina from cadence and duration without adding movement', () => {
+  for (const pair of ['DU', 'LR', 'LU']) {
+    const run = solve(phrase(pair.repeat(50), 400))
+    assert.ok(run.slice(2).every((r) => r.factors!.Movement === 0))
+    assert.ok(run[99].factors!.Stamina >= 8)
+    assert.ok(run[99].factors!.Stamina > run[31].factors!.Stamina)
+    const slow = solve(phrase(pair.repeat(50), 200))
+    assert.ok(slow[99].factors!.Stamina < 5)
+  }
+})
+test('nearby one-foot steps stay compact but their pace and repeated push-offs count during a freeze', () => {
+  const run = (bpm: number) => {
+    const c = phrase('R' + 'LU'.repeat(30), bpm)
+    c.notes[0].end = 32
+    c.notes.forEach((n, i) => (n.foot = i ? 'L' : 'R'))
+    return solve(c).at(-1)!.factors!
+  }
+  const fast = run(250)
+  assert.ok(fast.Movement < 2 && fast.Movement > run(100).Movement)
+  assert.ok(fast.Stamina > 6)
+})
+test('fast repeated jumps add stamina even when both feet land in place', () => {
+  const jumps = (bpm: number) => {
+    const c = phrase('LR'.repeat(24), bpm)
+    c.notes.forEach((n, i) => (n.beat = Math.floor(i / 2) / 2))
+    return solve(c)
+  }
+  const fast = jumps(180)
+  assert.equal(fast[23].factors!.Movement, 0)
+  assert.ok(fast[23].factors!.Stamina > fast[3].factors!.Stamina)
+  assert.ok(fast[23].factors!.Stamina > 8 && jumps(100)[23].factors!.Stamina < 5)
+})
