@@ -350,16 +350,7 @@ main {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #111031;
-}
-.scene:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(#07081942, #0a092235 65%, #080916aa),
-    url('/stage.svg') center/cover;
-  z-index: -1;
+  background: radial-gradient(ellipse at 50% 65%, #44454a, #17181b 70%, #0a0a0c);
 }
 .pad {
   height: 77%;
@@ -1306,9 +1297,6 @@ input[type='checkbox'] {
   .laneView {
     width: 50%;
   }
-  .scene:before {
-    background-size: 100% 100%;
-  }
   .pad {
     max-width: 92%;
     height: 78%;
@@ -1679,30 +1667,37 @@ button .noteIcon,
 .compare > .line {
   flex-wrap: wrap;
 }
-.comparegrid {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 11px;
-  margin: 14px 0 8px;
-}
-.comparegrid > div {
-  background: #10111a;
-  border: 1px solid #292937;
-  border-radius: 10px;
+.thresholdGuide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
   padding: 12px 16px;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #10111a;
   font-variant-numeric: tabular-nums;
 }
-.comparegrid > div.chosen {
-  background: #201e33;
-  border-color: #494163;
+.thresholdGuide svg {
+  display: block;
+  width: min(100%, 300px);
+  margin-inline: auto;
+  flex: none;
 }
-.comparegrid .line {
+.thresholdGuide figcaption {
+  flex: 1 1 260px;
+  display: grid;
+  gap: 4px;
   font-size: 13px;
+  line-height: 1.5;
+  color: #c5c6d6;
 }
-.comparegrid .line:last-child {
-  font-size: 12px;
-  color: #bbbdce;
+.thresholdGuide strong {
+  color: #c6b3ff;
+}
+.thresholdGuide figcaption span:last-child {
+  color: var(--text);
 }
 .compare p,
 .canDouble {
@@ -1711,21 +1706,6 @@ button .noteIcon,
 }
 .canDouble {
   color: #98e3c7;
-}
-.gauge {
-  background: #313143;
-  height: 4px;
-  border-radius: 2px;
-  overflow: hidden;
-  margin: 10px 0;
-}
-.gauge i {
-  display: block;
-  height: 100%;
-  background: #9387c6;
-}
-.comparegrid > div.chosen .gauge i {
-  background: #ad97ff;
 }
 .study {
   display: grid;
@@ -1768,14 +1748,7 @@ button .noteIcon,
   max-width: 100%;
   height: auto;
 }
-@media (max-width: 1060px) {
-  .comparegrid {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .comparegrid > div {
-    padding: 12px;
-  }
+@media (max-width: 800px) {
 }
 @media (max-width: 940px) {
   .controlrow {
@@ -1845,26 +1818,6 @@ button .noteIcon,
   .modes .expand {
     width: 26px;
   }
-  .comparegrid {
-    gap: 6px;
-  }
-  .comparegrid > div {
-    padding: 9px;
-  }
-  .comparegrid .line {
-    font-size: 11px;
-    gap: 2px;
-    flex-wrap: wrap;
-  }
-  .comparegrid .line:last-child {
-    font-size: 11px;
-  }
-  .comparegrid small {
-    font-size: 10px;
-  }
-  .comparegrid > div:last-child:nth-child(odd) {
-    grid-column: 1/-1;
-  }
   .analysis > div:first-child {
     min-width: 0;
     flex-shrink: 1;
@@ -1872,9 +1825,6 @@ button .noteIcon,
   .pattern > div {
     padding: 5px;
   }
-}
-.scene.barScene:before {
-  background: radial-gradient(ellipse at 50% 65%, #44454a, #17181b 70%, #0a0a0c);
 }
 .tempMark {
   width: 38px;
@@ -1956,5 +1906,71 @@ footer a:hover {
   }
   .mini.vertical {
     overflow: hidden;
+  }
+}
+.guideBar {
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  gap: 10px;
+}
+.guideBar label {
+  flex-direction: row;
+  align-items: center;
+  font-size: 14px;
+}
+.guideBar small {
+  color: #bdbccd;
+}
+.guideBar small:last-child {
+  margin-left: auto;
+}
+.guideBar button,
+.guideBar select {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 14px;
+}
+.filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.filters input {
+  width: 100%;
+}
+.filters select {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 13px;
+}
+dialog textarea {
+  width: 100%;
+  height: 110px;
+  resize: vertical;
+  padding: 10px;
+  background: #10111a;
+  border: 1px solid #46485e;
+  color: inherit;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+dialog a {
+  color: #beaaff;
+}
+.compare .spread {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  .guideBar small {
+    font-size: 12px;
+  }
+  .guideBar {
+    gap: 6px;
+  }
+  .guideBar button,
+  .guideBar select {
+    font-size: 13px;
   }
 }

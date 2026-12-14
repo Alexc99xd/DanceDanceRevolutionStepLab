@@ -4,6 +4,6 @@ The temporary StepLab wordmark and stationary receptors use the supplied two-fra
 
 The [AFRONOVA jacket](https://3icecream.com/ddr/song_details/Pd99DQo0bD9D9oIbPIId18P6l8qlDQO6) matches the supplied cover reference. The other songs use a generic music icon when no cover is present.
 
-The temporary night skyline in `public/stage.svg`, the pad and shoes, and the gray Bar view with an articulated figure use vector shapes. The diagrams illustrate stance changes. The project does not bundle execution videos.
+Pad and Bar views share a charcoal background. The pad, shoes and articulated figure use vector shapes to illustrate stance changes. The skyline in `public/stage.svg` is the hub illustration. The project does not bundle execution videos.
 
 StepLab is an independent practice tool. Song titles, cover art and DDR graphics belong to their respective owners.

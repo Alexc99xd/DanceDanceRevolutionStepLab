@@ -1,4 +1,7 @@
+import { encodeGuide, decodeGuide, discord } from './guides'
+import type { Row } from './solver'
 import { ArrowIcon } from './Notes'
+import { ThresholdGuide } from './ThresholdGuide'
 import { useState, ReactNode, useRef, useEffect } from 'react'
 import { X, Upload, Plus, Trash2, Music2, Check, FileImage, TriangleAlert } from 'lucide-react'
 import {
@@ -7,7 +10,7 @@ import {
   technique,
   Preferences,
   Timing,
-  Strategy,
+  strategies,
   totalBeats,
   snap,
   measure,
@@ -85,7 +88,7 @@ export function Import({ close, ready }: { close: () => void; ready: (c: Chart) 
       >
         <FileImage size={38} />
         <strong>{busy ? 'Reading arrows…' : 'Drop a stepchart image here'}</strong>
-        <span>Full-size four-panel PNG · single or multiple columns</span>
+        <span>Four-panel PNG · single or multiple columns</span>
         <span className="button primary">
           <Upload /> Choose file
         </span>
@@ -297,7 +300,6 @@ export function TimingForm({
   )
 }
 
-const strategies: Strategy[] = ['Balanced', 'Double step', 'Least foot strain']
 export function Techniques({
   value,
   change,
@@ -342,7 +344,7 @@ export function Techniques({
                   [
                     'Mix alternating steps, foot switches and scoobies.',
                     'Favor the same foot when the gap allows it.',
-                    'Keep planted feet in place and minimize travel through fast patterns.',
+                    'Alternate through hard crossovers, crossunders and scoobies, even at slower speeds.',
                   ][i]
                 }
               </span>
@@ -375,7 +377,7 @@ export function Settings({
 
       <Techniques
         value={o.strategy}
-        change={(strategy) => set({ ...o, strategy: strategy ?? 'Balanced' })}
+        change={(strategy) => set({ ...o, strategy: strategy ?? 'Play as intended' })}
       />
       <div className="setting">
         <label>
@@ -390,11 +392,7 @@ export function Settings({
             onChange={(e) => set({ ...o, threshold: +e.target.value })}
           />
         </label>
-        <p>
-          At {o.threshold ?? 200} BPM, a red to blue pair gives{' '}
-          {Math.round(30000 / (o.threshold ?? 200))} ms between hits. Double steps and crossovers score
-          equally here. Above that speed, the planner favors alternating feet.
-        </p>
+        <ThresholdGuide settings threshold={o.threshold} />
         <button className="bare" onClick={() => set({ ...o, threshold: 200 })}>
           Reset to 200 BPM
         </button>
@@ -422,14 +420,7 @@ export function Settings({
         <p>Use heel and toe for adjacent panels only when it saves a difficult transition.</p>
       </div>
       <div className="setting">
-        <label>
-          <input
-            type="checkbox"
-            checked={o.regrip}
-            onChange={(e) => set({ ...o, regrip: e.target.checked })}
-          />
-          Allow freeze-switches
-        </label>
+        <strong>Freeze-switches · Always allowed</strong>
         <p>A mint cue shows when the other foot takes over a hold. Check release timing on your pad.</p>
       </div>
       <div className="setting">
@@ -519,31 +510,110 @@ export function Help({ close }: { close: () => void }) {
 }
 
 export function Library({
+  selected,
   charts,
   active,
   load,
   close,
   open,
 }: {
+  selected: Chart
   charts: Chart[]
   active: string
   load: (c: Chart) => void
   close: () => void
   open: () => void
 }) {
+  const [q, search] = useState(''),
+    [level, setLevel] = useState(''),
+    [folder, setFolder] = useState(''),
+    [diff, setDiff] = useState('')
+  const number = (c: Chart) => Number(c.level.match(/\d+/)?.[0] ?? 0)
+  const difficulty = (c: Chart) => c.level.split(' ')[0]
+  const group = (c: Chart) =>
+    c.guide
+      ? 'Community'
+      : c.source === 'Seed'
+        ? 'Seeds'
+        : c.id.startsWith('local-')
+          ? 'Imports'
+          : c.source
+  const visible = charts
+    .filter(
+      (c) =>
+        (!folder || group(c) === folder) &&
+        (!diff || difficulty(c) === diff) &&
+        (!level || number(c) === +level) &&
+        [c.title, c.artist, c.guide, c.level]
+          .join(' ')
+          .normalize('NFKC')
+          .toLowerCase()
+          .includes(q.trim().normalize('NFKC').toLowerCase()),
+    )
+    .sort((a, b) => number(a) - number(b) || a.title.localeCompare(b.title))
   return (
     <Modal title="Choose a chart" close={close}>
+      <div className="filters">
+        <input
+          type="search"
+          aria-label="Search songs"
+          placeholder="Search songs, artists or guides"
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+        <select aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
+          <option value="">All levels</option>
+          {[...new Set(charts.map(number))]
+            .filter(Boolean)
+            .sort((a, b) => a - b)
+            .map((n) => (
+              <option key={n} value={n}>
+                Lv {n}
+              </option>
+            ))}
+        </select>
+        <select aria-label="Difficulty" value={diff} onChange={(e) => setDiff(e.target.value)}>
+          <option value="">All difficulties</option>
+          {[...new Set(charts.map(difficulty))].filter(Boolean).map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </select>
+        <select aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
+          <option value="">All folders</option>
+          {[...new Set(charts.map(group))].map((f) => (
+            <option key={f}>{f}</option>
+          ))}
+        </select>
+      </div>
+      {charts.some((a) => a.guide && a.title === selected.title) && (
+        <button
+          onClick={() => {
+            search(selected.title)
+            setFolder('Community')
+            setLevel('')
+            setDiff('')
+          }}
+        >
+          Community guides for this song
+        </button>
+      )}
       <div className="library">
-        {charts.map((c) => (
+        {!visible.length && <p>No charts match these filters.</p>}
+        {visible.map((c) => (
           <button key={c.id} onClick={() => load(c)}>
             <Music2 />
             <span>
               <strong>{c.title}</strong>
+              {(c.guide || c.source === 'Seed') && (
+                <small>
+                  {c.guide ?? 'Shared seed'} · {c.turn}
+                </small>
+              )}
               <small>
                 {c.level} · {c.bpm} BPM · {countRows(c.notes)} steps
               </small>
             </span>
-            {c.id === active ? (
+            {c.id === active || c.id === selected.baseId ? (
               <Check />
             ) : (
               c.events.some((e) => e.stop === 0) && <small>Check timing</small>
@@ -555,6 +625,82 @@ export function Library({
         <Upload />
         Import chart
       </button>
+    </Modal>
+  )
+}
+export function GuideDialog({
+  c,
+  opts,
+  rows,
+  load,
+  close,
+}: {
+  c: Chart
+  opts: Options
+  rows: Row[]
+  load: (a: Chart) => void
+  close: () => void
+}) {
+  const [value, setValue] = useState(''),
+    [message, setMessage] = useState('')
+  const seed = encodeGuide(c, opts, rows)
+  const link = 'data:text/plain;charset=utf-8,' + encodeURIComponent(seed)
+  return (
+    <Modal title="Share or load a guide" close={close}>
+      <p>
+        {c.title} · {c.turn ?? 'Normal'} · {opts.strategy}
+      </p>
+      <p>
+        The seed includes the chart, timing, foot choices and guide settings. Download the text file for
+        longer guides.
+      </p>
+      <div className="line">
+        <button
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(seed)
+              setMessage('Seed copied')
+            } catch {
+              setValue(seed)
+              setMessage('Select and copy the seed below.')
+            }
+          }}
+        >
+          Copy seed
+        </button>
+        <a download="steplab.txt" href={link}>
+          Download seed
+        </a>
+      </div>
+      <p>
+        Bad step guide? Edit the steps and{' '}
+        <a href={discord} target="_blank" rel="noreferrer">
+          send the fixed seed on Discord
+        </a>
+        . Nobore reviews and names published guides.
+      </p>
+      <textarea
+        aria-label="Guide seed"
+        placeholder="Paste an SL1 seed here"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <div role="status">{message}</div>
+      <div className="actions">
+        <button
+          className="primary"
+          disabled={!value.trim()}
+          onClick={() => {
+            try {
+              load(decodeGuide(value.trim()))
+            } catch {
+              setMessage('Invalid guide. Paste the complete SL1 seed.')
+            }
+          }}
+        >
+          Load seed
+        </button>
+      </div>
     </Modal>
   )
 }

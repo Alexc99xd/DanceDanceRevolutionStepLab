@@ -1,6 +1,18 @@
+import { encodeGuide, decodeGuide } from '../src/guides'
+import { turned, turns } from '../src/chart'
+import { scoobyLimit } from '../src/solver'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Chart, clock, countRows, defaultOptions, quant, totalBeats, technique } from '../src/chart'
+import {
+  Chart,
+  clock,
+  countRows,
+  defaultOptions,
+  quant,
+  totalBeats,
+  technique,
+  strategies,
+} from '../src/chart'
 import { entryRisk, frame, solve, pace } from '../src/solver'
 import { parseImage } from '../src/reader'
 import charts from '../src/samples.json'
@@ -54,13 +66,17 @@ test('both mirrored scoobies alternate at speed, a slow run can double step', ()
   assert.equal(route(phrase('LDRLUR')), 'LRLRLR')
   assert.equal(route(phrase('RDLRUL')), 'RLRLRL')
   assert.ok(solve(phrase('LDRLUR')).some((r) => r.tags.includes('Scoobie')))
-  assert.ok(solve(phrase('LDRLUR', 70)).some((r) => r.tags.includes('Double step')))
+  assert.ok(
+    solve(phrase('LDRLUR', 70), { ...defaultOptions, strategy: 'Balanced' }).some((r) =>
+      r.tags.includes('Double step'),
+    ),
+  )
 })
 test('hold locks its foot, also after scrubbing', () => {
   const c = phrase('LURD')
   c.notes[0].end = 3
   c.notes[0].foot = 'L'
-  const rows = solve(c, { ...defaultOptions, regrip: false })
+  const rows = solve(c)
   for (const r of rows) {
     assert.deepEqual(r.pos[0], [0])
     assert.deepEqual(frame(rows, r.time, r.beat)[0].lanes, [0])
@@ -205,7 +221,6 @@ test('Wadatsumi re-presses are performed by the opposite foot, with independent 
       if (h.cue) assert.ok(!poses[1 - i].lanes.includes(h.lane))
     }
   }
-  assert.ok(!solve(c, { ...defaultOptions, regrip: false }).some((r) => r.hits.some((h) => h.cue)))
 })
 test('pinning two hits to one foot is a double step, switching feet on one panel is a foot switch', () => {
   const c = phrase('LLDRR', 120)
@@ -254,7 +269,7 @@ test('effort responds to time and actual distance, and crossed feet turn indepen
   const a = solve(slow),
     b = solve(fast)
   assert.ok(a[1].effort < b[1].effort)
-  assert.deepEqual(b[1].travel, [Math.SQRT2, 0])
+  assert.deepEqual(b[1].travel, [Math.SQRT2 * 0.64, 0])
   const rows = solve(phrase('LDRLUR'))
   const cross = rows.find((r) => r.tags.includes('Scoobie'))!
   const shoes = frame(rows, cross.time, cross.beat)
@@ -274,7 +289,7 @@ test('red to blue is even at 200 and a full-beat break halves the equivalent spe
 })
 test('Healing-D-Vision alternates through the 360 BPM ending in all three modes', () => {
   const c = charts.find((c) => c.id === '5651')! as Chart
-  for (const strategy of ['Balanced', 'Double step', 'Least foot strain'] as const) {
+  for (const strategy of strategies) {
     const run = solve(c, { ...defaultOptions, strategy }).filter((r) => r.beat >= 288 && r.beat < 320)
     assert.equal(run.length, 63)
     assert.ok(run.every((r, i) => !i || r.hits[0].foot !== run[i - 1].hits[0].foot))
@@ -308,4 +323,113 @@ test('spins require explicit no-bar mode, resting feet stay planted across break
   const rest = phrase('LR')
   rest.notes[1].beat = 4
   assert.deepEqual(solve(rest)[1].pos, [[0], [3]])
+})
+test('turns transform from the original lanes, preserve holds and leave shocks untouched', () => {
+  const c = phrase('LDUR')
+  c.notes[0].end = 0.25
+  c.notes.push({ lane: 4, beat: 2 })
+  for (const [i, t] of turns.entries()) {
+    const d = turned(c, t)
+    assert.deepEqual(
+      d.notes.map((n) => n.lane),
+      [
+        [0, 1, 2, 3, 4],
+        [3, 1, 2, 0, 4],
+        [1, 3, 0, 2, 4],
+        [2, 0, 3, 1, 4],
+      ][i],
+    )
+    assert.equal(d.notes[0].end, 0.25)
+    assert.deepEqual(
+      turned(d, 'Normal').notes.map((n) => n.lane),
+      [0, 1, 2, 3, 4],
+    )
+  }
+})
+test('seeds round trip custom charts, settings, pins, turn, shocks and freezes', () => {
+  const c = turned(phrase('LDRLUR'), 'Right')
+  c.title = '海神 ♥'
+  c.notes[0].foot = 'R'
+  c.notes[1].end = 0.75
+  c.notes.push({ beat: 4, lane: 4 })
+  c.events = [{ beat: 2, stop: 0.45 }]
+  c.strategies = { 0: 'Balanced' }
+  const o = { ...defaultOptions, ghosts: true, threshold: 225 }
+  const seed = encodeGuide(c, o, solve(c, o))
+  const d = decodeGuide(seed)
+  assert.equal(d.turn, 'Right')
+  assert.equal(d.title, c.title)
+  assert.deepEqual(d.strategies, c.strategies)
+  assert.equal(d.settings?.threshold, 225)
+  const route = (c: Chart) =>
+    solve(c, c.settings ?? o).map((r) => [r.beat, r.time, r.shock, r.hits.map((h) => h.foot + h.lane)])
+  assert.deepEqual(route(d), route(c))
+  assert.throws(() => decodeGuide('SL1.e30='))
+  assert.throws(() => decodeGuide(seed.slice(0, -30)))
+})
+test('scoobie cutoff and balanced shortcuts follow the configured threshold', () => {
+  assert.equal(defaultOptions.strategy, 'Play as intended')
+  const pair = pace(30 / 160, scoobyLimit())
+  assert.equal(pair.double, pair.cross)
+  const fast = pace(30 / 180, scoobyLimit())
+  assert.ok(fast.double > fast.cross)
+  for (const s of ['LDRLUR', 'RDLRUL']) {
+    const run = (threshold: number) =>
+      solve(phrase(s, 180), { ...defaultOptions, strategy: 'Balanced', threshold })
+    assert.ok(run(200).some((r) => r.tags.includes('Scoobie')))
+    assert.ok(run(350).some((r) => r.tags.includes('Double step')))
+    const c = phrase(s, 160)
+    const alternative = solve(c, { ...defaultOptions, strategy: 'Double step' })
+    assert.equal(
+      solve(c).find((r) => r.tags.includes('Scoobie'))!.effort,
+      alternative.find((r) => r.tags.includes('Double step'))!.effort,
+    )
+  }
+})
+test('Cosy releases the crossed right foot during the break before the vertical freezes', () => {
+  const c = charts.find((c) => c.id === '5665')! as Chart
+  const rows = solve(c)
+  const r = rows.find((r) => r.beat === 156)!
+  assert.ok(r.tags.includes('Freeze-switch'))
+  assert.equal(r.hits[0].foot, 'L')
+  assert.equal(r.hits[0].lane, 0)
+  assert.ok(rows.filter((r) => r.beat >= 156 && r.beat < 171).every((r) => r.pos[0][0] === 0))
+  assert.equal(rows.find((r) => r.beat === 163)!.hits[0].foot, 'R')
+})
+test('gallop pairs can reset across the gap', () => {
+  const c = phrase('LDRDLD', 150)
+  c.notes.forEach((n, i) => (n.beat = Math.floor(i / 2) + (i % 2) * 0.25))
+  assert.equal(route(c), 'LRRLLR')
+})
+
+test('resized 13-column Ghoststep layout retains eighth-note offsets in both themes', () => {
+  const width = 1024,
+    height = 657
+  for (const bg of [6, 250]) {
+    const data = new Uint8Array(width * height * 4).fill(bg)
+    for (let y = 55; y < 573; y++) data[y * width * 4] = bg === 6 ? 62 : 185
+    for (const [col, lane, step] of [
+      [0, 3, 0],
+      [6, 1, 0.5],
+      [11, 2, 31.5],
+    ]) {
+      const cx = Math.floor(((204 * col + 52 + lane * 24) * width) / 2640),
+        cy = Math.floor(((158 + step * 40.8) * width) / 2640)
+      for (let y = -3; y <= 3; y++)
+        for (let x = -3; x <= 3; x++) {
+          if (Math.abs(y) === 3 || Math.abs(x) === 3)
+            data.set(step ? [20, 150, 240] : [240, 35, 32], 4 * ((cy + y) * width + cx + x))
+        }
+    }
+    const c = parseImage({ width, height, data })
+    assert.deepEqual(
+      c.notes.map((n) => [n.beat, n.lane]),
+      [
+        [0, 3],
+        [192.5, 1],
+        [383.5, 2],
+      ],
+    )
+    assert.equal(c.bpm, 0)
+  }
 })

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "start": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build --base=./",
+    "build": "tsc --noEmit && vite build --base=./ && tsx scripts/guides.ts",
     "test": "tsx --test tests/core.test.ts",
     "samples": "tsx scripts/samples.ts",
     "test:browser": "npm run build && node tests/browser.mjs",

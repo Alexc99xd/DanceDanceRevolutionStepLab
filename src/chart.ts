@@ -2,6 +2,10 @@ export type Note = { beat: number; lane: number; end?: number; foot?: Foot; rehi
 export type Timing = { beat: number; bpm?: number; stop?: number }
 export type Chart = {
   id: string
+  baseId?: string
+  turn?: Turn
+  guide?: string
+  settings?: Options
   title: string
   artist: string
   level: string
@@ -14,29 +18,30 @@ export type Chart = {
   strategies?: Record<number, Preferences>
 }
 export type Foot = 'L' | 'R'
-export type Strategy = 'Balanced' | 'Double step' | 'Least foot strain'
+export const strategies = ['Balanced', 'Double step', 'Play as intended'] as const
+export type Strategy = (typeof strategies)[number]
 export type Preferences = Strategy
 // Preserve routes saved with the earlier single or multi-choice control.
 export function technique(value: unknown): Strategy {
   const list = Array.isArray(value) ? value : [value]
   return list.includes('Double step') || list.includes('Double steps')
     ? 'Double step'
-    : list.includes('Least foot strain') || list.includes('Crossovers') || list.includes('Scoobies')
-      ? 'Least foot strain'
+    : ['Play as intended', 'Least foot strain', 'Crossovers', 'Scoobies'].some((s) => list.includes(s))
+      ? 'Play as intended'
       : 'Balanced'
 }
 export type Options = {
   strategy: Strategy
   brackets: boolean
-  regrip: boolean
+  version?: number
   ghosts?: boolean
   threshold?: number
   fun?: boolean
 }
 export const defaultOptions: Options = {
-  strategy: 'Balanced',
+  strategy: 'Play as intended',
   brackets: false,
-  regrip: true,
+  version: 2,
   threshold: 200,
 }
 export const dirs = ['Left', 'Down', 'Up', 'Right', 'Shock']
@@ -93,4 +98,27 @@ export function sorted(notes: Note[]) {
 export const startOf = (c: Chart, m: number) => (m - c.first) * 4
 export function countRows(notes: Note[]) {
   return new Set(notes.map((n) => n.beat)).size
+}
+export const turns = ['Normal', 'Mirror', 'Left', 'Right'] as const
+export type Turn = (typeof turns)[number]
+const panels = {
+  Normal: [0, 1, 2, 3, 4],
+  Mirror: [3, 1, 2, 0, 4],
+  Left: [1, 3, 0, 2, 4],
+  Right: [2, 0, 3, 1, 4],
+}
+export function turned(c: Chart, turn: Turn): Chart {
+  if ((c.turn ?? 'Normal') === turn) return c
+  const baseId = c.baseId ?? c.id
+  const from = panels[c.turn ?? 'Normal']
+  return {
+    ...c,
+    baseId,
+    turn,
+    id: turn === 'Normal' ? baseId : baseId + '~' + turn,
+    strategies: undefined,
+    notes: sorted(
+      c.notes.map(({ lane, beat, end }) => ({ lane: panels[turn][from.indexOf(lane)], beat, end })),
+    ),
+  }
 }

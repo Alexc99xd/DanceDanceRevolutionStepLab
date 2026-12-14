@@ -1,0 +1,134 @@
+import { Chart, Options, Note, sorted, strategies, turns, defaultOptions, technique } from './chart'
+import { Row, solve } from './solver'
+
+export const discord = 'https://discord.gg/saBvb4Dnt'
+export function encodeGuide(c: Chart, opts: Options, rows: Row[]) {
+  const feet = rows.flatMap((r) => r.hits.filter((h) => !h.cue).map((h) => h.foot)).join('')
+  const notes = sorted(c.notes).map((n) => [n.beat, n.lane, n.end ?? 0, n.foot ?? '', +!!n.rehit])
+  const data = {
+    title: c.title,
+    artist: c.artist,
+    level: c.level,
+    bpm: c.bpm,
+    first: c.first,
+    events: c.events,
+    turn: c.turn ?? 'Normal',
+    strategies: c.strategies,
+    opts,
+    notes,
+    feet,
+  }
+  return (
+    'SL1.' +
+    btoa(
+      Array.from(new TextEncoder().encode(JSON.stringify(data)), (n) => String.fromCharCode(n)).join(''),
+    )
+  )
+}
+function valid(ok: unknown): asserts ok {
+  if (!ok) throw Error('Invalid StepLab guide. Check that you pasted the entire seed.')
+}
+const num = (v: number, min = 0, max = 9999) => Number.isFinite(v) && v >= min && v <= max
+export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
+  valid(seed.startsWith('SL1.') && seed.length <= 1000000)
+  const d = JSON.parse(
+    new TextDecoder().decode(Uint8Array.from(atob(seed.slice(4)), (v) => v.charCodeAt(0))),
+  )
+  valid(
+    d &&
+      [d.title, d.artist, d.level].every((s) => typeof s === 'string' && s.length <= 250) &&
+      d.title.trim() &&
+      num(d.first) &&
+      Number.isInteger(d.first) &&
+      num(d.bpm, 0.01) &&
+      turns.includes(d.turn),
+  )
+  valid(
+    Array.isArray(d.notes) &&
+      d.notes.length &&
+      d.notes.length <= 6000 &&
+      Array.isArray(d.events) &&
+      d.events.length <= 500,
+  )
+  const seen = new Set<string>()
+  const notes = sorted(
+    d.notes.map(([beat, lane, end, foot, rehit]: [number, number, number, string, number]) => {
+      valid(
+        num(beat) &&
+          num(lane, 0, 4) &&
+          Number.isInteger(lane) &&
+          ['L', 'R', ''].includes(foot) &&
+          (end === 0 || (lane < 4 && num(end) && end > beat && end - beat <= 512)),
+      )
+      const key = beat + ':' + lane
+      valid(
+        !seen.has(key) &&
+          !(lane === 4 && [0, 1, 2, 3].some((l) => seen.has(beat + ':' + l))) &&
+          !seen.has(beat + ':4'),
+      )
+      seen.add(key)
+      return { beat, lane, end: end || undefined, foot: foot || undefined, rehit: !!rehit }
+    }),
+  )
+  const events = d.events.map(({ beat, bpm, stop }: Chart['events'][number]) => {
+    valid(
+      num(beat) &&
+        (bpm == null || num(bpm, 0.001)) &&
+        (stop == null || num(stop, 0.001)) &&
+        (stop || bpm),
+    )
+    return { beat, bpm, stop }
+  })
+  const local: Chart['strategies'] = {}
+  for (const [k, v] of Object.entries(d.strategies ?? {})) {
+    valid(/^\d{1,4}$/.test(k) && strategies.some((s) => s === v))
+    local[+k] = technique(v)
+  }
+  const o = d.opts
+  valid(o && strategies.includes(o.strategy) && num(o.threshold ?? 200, 80, 350))
+  const settings = {
+    ...defaultOptions,
+    strategy: o.strategy,
+    threshold: o.threshold ?? 200,
+    fun: !!o.fun,
+    ghosts: !!o.ghosts,
+    brackets: !!o.brackets,
+  }
+  const c: Chart = {
+    id,
+    baseId: d.turn === 'Normal' ? id : id + '-base',
+    turn: d.turn,
+    title: d.title,
+    artist: d.artist,
+    level: d.level,
+    first: d.first,
+    bpm: d.bpm,
+    notes,
+    events,
+    strategies: local,
+    settings,
+    source: 'Seed',
+  }
+  const scored = notes.filter((n) => n.lane !== 4)
+  valid(typeof d.feet === 'string' && /^[LR]+$/.test(d.feet) && scored.length === d.feet.length)
+  // Preserve editable Auto notes when the current solver reproduces the shared route.
+  const actual = solve(c, settings)
+    .flatMap((r) => r.hits.filter((h) => !h.cue).map((h) => h.foot))
+    .join('')
+  if (actual !== d.feet) scored.forEach((n: Note, i) => (n.foot = d.feet[i]))
+  return c
+}
+export type Published = { id: string; name: string; seed: string }
+export function routeKey(c: Chart, o: Options) {
+  return JSON.stringify([
+    c.bpm,
+    c.events,
+    c.notes,
+    c.strategies,
+    o.strategy,
+    o.brackets,
+    !!o.fun,
+    !!o.ghosts,
+    o.threshold ?? 200,
+  ])
+}

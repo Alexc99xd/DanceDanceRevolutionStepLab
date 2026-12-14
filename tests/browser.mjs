@@ -75,7 +75,7 @@ try {
   )
   assert.equal(
     await page.locator('footer a').last().getAttribute('href'),
-    'https://discord.gg/SYrJJXkGz',
+    'https://discord.gg/saBvb4Dnt',
   )
   await snap('practice')
   await page.getByLabel('Player view').selectOption('Bar view')
@@ -232,6 +232,22 @@ try {
   await go('Next step')
   await snap('spin')
   assert.equal(await page.locator('footer a').count(), 2)
+  await page.getByTitle('Choose chart').click()
+  await page.getByLabel('Search songs').fill('Cosy')
+  await page.getByLabel('Level', { exact: true }).selectOption('18')
+  await page.getByLabel('Folder').selectOption('Ghoststep')
+  await page.locator('.library button').click()
+  await page.getByLabel('Turn mod').selectOption('Mirror')
+  await page.getByLabel('Turn mod').selectOption('Left')
+  await page.getByLabel('Turn mod').selectOption('Right')
+  await go('Share / load seed')
+  const url = await page.getByText('Download seed', { exact: true }).getAttribute('href')
+  await page.getByLabel('Guide seed').fill(decodeURIComponent(url.split(',')[1]))
+  await go('Load seed')
+  assert.equal(await page.getByLabel('Turn mod').inputValue(), 'Right')
+  await page.getByLabel('Turn mod').selectOption('Normal')
+  await page.getByLabel('Turn mod').selectOption('Right')
+  assert.equal(await page.locator('h1').innerText(), 'Cosy Catastrophe')
   assert.deepEqual(errs, [])
   console.log('Browser workflow passed')
 } catch (e) {

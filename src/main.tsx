@@ -1,3 +1,7 @@
+import { decodeGuide, Published, routeKey } from './guides'
+import { turned, turns, Turn } from './chart'
+import { GuideDialog } from './Dialogs'
+import type { Row } from './solver'
 import { NoteDefs } from './Notes'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -35,7 +39,7 @@ import { Player, Overview, Playback, Range } from './Practice'
 import { Import, TimingForm, Settings, Help, Library } from './Dialogs'
 
 const defaults = (samples as Chart[]).sort((a, b) => Number(b.id === '5650') - Number(a.id === '5650'))
-type ModalType = 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
+type ModalType = 'seed' | 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
 const pages = ['Practice', 'Chart editor', 'Review deck']
 const icons = [PlayCircle, Grid2X2, Layers]
 function useStored<T>(key: string, initial: () => T, migrate?: (saved: T) => T) {
@@ -85,16 +89,52 @@ function App() {
   )
   const [active, setActive] = useStored('active', () => defaults[0].id)
   const c = charts.find((a) => a.id === active) ?? charts[0]
-  const [opts, setOpts] = useStored<Options>(
+  const [preferences, setOpts] = useStored<Options>(
     'options',
     () => defaultOptions,
-    (o) => ({ ...defaultOptions, ...o, strategy: technique(o.strategy) }),
+    (o) => ({
+      ...defaultOptions,
+      ...o,
+      strategy: o.version === 2 ? technique(o.strategy) : defaultOptions.strategy,
+    }),
   )
   const [reverse, setReverse] = useStored('reverse', () => false)
   const [zoom, setZoom] = useStored('zoom', () => 1.75)
   const [labels, setLabels] = useStored('labels', () => true)
   const timer = useMemo(() => clock(c), [c])
-  const rows = useMemo(() => solve(c, opts), [c, opts])
+  const opts = c.settings ?? preferences
+  const [published, setPublished] = useState<Chart[]>([])
+  useEffect(() => {
+    fetch('./guides/index.json', { cache: 'no-cache' })
+      .then((r) => r.json())
+      .then((list: Published[]) => {
+        setPublished(
+          list.map((g) => ({ ...decodeGuide(g.seed, g.id), guide: g.name, source: 'Community' })),
+        )
+      })
+      .catch(() => {}) // Offline and Vite dev still have bundled charts.
+  }, [])
+  const [cache, setCache] = useState<{ chart: Chart; opts: Options; rows: Row[] }>()
+  useEffect(() => {
+    if (!defaults.some((d) => d.id === (c.baseId ?? c.id)) && !published.some((d) => d.id === c.id))
+      return
+    const controller = new AbortController()
+    fetch('./guides/' + encodeURIComponent(c.id) + '.json', {
+      signal: controller.signal,
+      cache: 'no-cache',
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!controller.signal.aborted && data.key === routeKey(c, opts) && Array.isArray(data.rows))
+          setCache({ chart: c, opts, rows: data.rows })
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [c, opts, published])
+  const rows = useMemo(
+    () => (cache?.chart === c && cache.opts === opts ? cache.rows : solve(c, opts)),
+    [cache, c, opts],
+  )
   const [cards, setCards] = useStored<Card[]>(
     'cards',
     () => charts.flatMap((a) => suggestions(a, solve(a, opts))),
@@ -272,7 +312,7 @@ function App() {
       return
     }
     const exists = charts.some((d) => d.id === a.id)
-    if (!exists) setCards([...cards, ...suggestions(a, solve(a, opts))])
+    if (!exists) setCards([...cards, ...suggestions(a, solve(a, a.settings ?? opts))])
     setCharts(exists ? charts.map((d) => (d.id === a.id ? a : d)) : [a, ...charts])
     setUndo([])
     setLoop(null)
@@ -281,6 +321,15 @@ function App() {
     setTime(last.current)
     close()
     nav(0)
+  }
+  function changeTurn(turn: Turn) {
+    play(false)
+    const base = charts.find((a) => a.id === c.baseId) ?? c
+    const variant = charts.find(
+      (a) => (a.baseId ?? a.id) === (c.baseId ?? c.id) && (a.turn ?? 'Normal') === turn,
+    )
+    const next = variant ?? turned(base, turn)
+    load(next, true)
   }
   function update(a: Chart, undo = false) {
     if (!undo) setUndo([...undoStack.slice(-29), c])
@@ -385,6 +434,23 @@ function App() {
             </button>
           </div>
         </div>
+        <div className="line guideBar">
+          <label>
+            Turn{' '}
+            <select
+              aria-label="Turn mod"
+              value={c.turn ?? 'Normal'}
+              onChange={(e) => changeTurn(e.target.value as Turn)}
+            >
+              {turns.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <button onClick={() => dialog('seed')}>Share / load seed</button>
+          <small>{c.guide ?? (c.source === 'Seed' ? 'Shared guide' : technique(opts.strategy))}</small>
+          <small>Audio (coming soon)</small>
+        </div>
         {page === 0 && (
           <>
             <Player {...p} />
@@ -433,14 +499,25 @@ function App() {
           <a href="https://ko-fi.com/alexc99xd" target="_blank" rel="noopener noreferrer">
             Support on Ko-fi ↗
           </a>
-          <a href="https://discord.gg/SYrJJXkGz" target="_blank" rel="noopener noreferrer">
+          <a href="https://discord.gg/saBvb4Dnt" target="_blank" rel="noopener noreferrer">
             Discord community ↗
           </a>
         </footer>
       </main>
+      {modal === 'seed' && <GuideDialog c={c} opts={opts} rows={rows} close={close} load={load} />}
       {modal === 'library' && (
         <Library
-          charts={charts}
+          charts={[
+            ...charts.filter(
+              (a) =>
+                !a.guide &&
+                (!a.baseId ||
+                  (a.source === 'Seed' && a.baseId === a.id + '-base') ||
+                  (a.id === a.baseId && !a.id.endsWith('-base'))),
+            ),
+            ...published,
+          ]}
+          selected={c}
           active={c.id}
           load={(a) => load(a)}
           close={close}
@@ -468,7 +545,8 @@ function App() {
           setLabels={setLabels}
           close={close}
           save={(o) => {
-            setOpts(o)
+            if (c.settings) update({ ...c, settings: o })
+            else setOpts(o)
             close()
             notify('Route updated · ' + technique(o.strategy))
           }}

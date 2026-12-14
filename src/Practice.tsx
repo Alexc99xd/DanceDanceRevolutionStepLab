@@ -1,4 +1,5 @@
 import { NoteMark, ArrowIcon, ShockStrip } from './Notes'
+import { ThresholdGuide } from './ThresholdGuide'
 import { useEffect, useMemo, useRef, useState, memo } from 'react'
 import {
   Chart,
@@ -12,7 +13,7 @@ import {
   clock,
   dirs,
 } from './chart'
-import { Row, current, solve, pace } from './solver'
+import { Row, current, scoobyLimit, pace } from './solver'
 import { Stage, Highway } from './Stage'
 import {
   ArrowUp,
@@ -308,17 +309,6 @@ const Comparisons = memo(function Comparisons({
   opts: Options
   rows: Row[]
 }) {
-  const alternatives = useMemo(
-    () =>
-      (['Balanced', 'Double step', 'Least foot strain'] as const).map((strategy) => ({
-        label: strategy,
-        rows:
-          !c.strategies && strategy === opts.strategy
-            ? rows
-            : solve({ ...c, strategies: undefined }, { ...opts, strategy }),
-      })),
-    [c, opts, rows],
-  )
   const totals = useMemo(
     () =>
       [
@@ -343,82 +333,50 @@ const Comparisons = memo(function Comparisons({
   )
   const at = (r: Row) => r.beat >= 4 * m && r.beat < 4 * m + 4
   const selected = technique(c.strategies?.[m] ?? opts.strategy)
-  const metrics = alternatives.map((route) => {
-    const s = (route.label === selected ? rows : route.rows).filter(at)
-    const sum = (f: (r: Row) => number) => s.reduce((a, r) => a + f(r), 0)
-    return {
-      label: route.label,
-      doubles: s.filter((r) => r.tags.includes('Double step')).length,
-      effort: sum((r) => r.effort) / (s.length || 1),
-      left: sum((r) => r.travel[0]),
-      right: sum((r) => r.travel[1]),
-    }
-  })
   const section = rows.filter(at)
-  const tempo = clock(c)
-  const rates = Array.from(new Set(section.map((r) => tempo.at(r.time).bpm)))
-  const maxRate = Math.max(
-    0,
-    ...section
-      .filter((r) => !r.tags.includes('Jack') && !r.tags.includes('Foot switch'))
-      .map((r) => r.rate ?? 0),
-  )
-  const score = pace(30 / maxRate, opts.threshold)
+  const travel = (i: number) => section.reduce((sum, r) => sum + r.travel[i], 0).toFixed(1)
+  const fastest = section
+    .filter(
+      (r) =>
+        r.rate &&
+        !r.tags.includes('Jack') &&
+        r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
+    )
+    .sort((a, b) => b.rate! - a.rate!)[0]
+  const threshold = fastest?.scoobyRun ? scoobyLimit(opts.threshold) : (opts.threshold ?? 200)
+  const maxRate = fastest?.rate ?? 0
+  const score = pace(30 / maxRate, threshold)
+  // The planner times scored notes before inserting optional ghost steps.
+  let previous = fastest ? rows.indexOf(fastest) - 1 : -1
+  while (previous >= 0 && rows[previous].hits[0]?.cue === 'ghost') previous--
+  const pair =
+    previous >= 0 && at(rows[previous])
+      ? { first: rows[previous].hits[0], second: fastest.hits[0], rate: maxRate }
+      : undefined
   return (
     <div className="compare">
       {!!section.length && (
         <>
           <div className="line spread">
             <strong>
-              Route comparison <span>· {rates.join(' → ')} BPM</span>
+              Measure {m + c.first} · {selected}
             </strong>
-            {maxRate > 0 && (
-              <span className={score.fast ? 'warntext' : 'canDouble'}>
-                {score.fast
-                  ? 'Too fast to double step · Favor alternating feet.'
-                  : score.rate === (opts.threshold ?? 200)
-                    ? 'Equal effort at your threshold.'
-                    : 'A double step is also an option here.'}
-              </span>
-            )}
+            <span>
+              Estimated travel · <b style={{ color: feet.L }}>L {travel(0)}</b> ·{' '}
+              <b style={{ color: feet.R }}>R {travel(1)}</b> panel widths
+            </span>
           </div>
-          {maxRate > 0 && (
-            <p className="pace">
-              Fastest interval · {Math.round(30000 / maxRate)} ms · equivalent to eighth notes at{' '}
-              {score.rate} BPM &nbsp; <strong>Double step {score.double}/10</strong> · Crossover{' '}
-              {score.cross}/10 · Crossunder {score.under}/10
-            </p>
+          {pair && (
+            <>
+              <ThresholdGuide threshold={threshold} pair={pair} scooby={fastest?.scoobyRun} />
+              {score.fast && (
+                <p className="warntext">
+                  Too fast to double step at your setting ·{' '}
+                  <strong>Double step {score.double}/10</strong> (estimate)
+                </p>
+              )}
+            </>
           )}
-          <div className="comparegrid">
-            {metrics.map(({ label, effort, left, right, doubles }) => (
-              <div key={label} className={label === selected ? 'chosen' : ''}>
-                <div className="line spread">
-                  <strong>{label}</strong>
-                  <b>
-                    {effort.toFixed(1)}
-                    <small>/10</small>
-                  </b>
-                </div>
-                <div className="gauge">
-                  <i style={{ width: effort * 10 + '%' }} />
-                </div>
-                <div className="line spread">
-                  <span>
-                    <b style={{ color: feet.L }}>L</b> {left.toFixed(1)} &nbsp;{' '}
-                    <b style={{ color: feet.R }}>R</b> {right.toFixed(1)}
-                  </span>
-                  <span>
-                    {doubles} {doubles === 1 ? 'double' : 'doubles'}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p>
-            Average effort per action at song tempo · L and R show travel in panel widths. Each route
-            keeps your foot locks and favors alternating above {opts.threshold ?? 200} BPM in eighth
-            notes.
-          </p>
         </>
       )}
       <div className="techCounts">

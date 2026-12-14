@@ -70,6 +70,9 @@ function nearest(raw: number, color: number) {
   return Math.floor(raw) + green.reduce((a, b) => (score(a) <= score(b) ? a : b)) / 48
 }
 export function parseImage(img: Pixels, name = 'Chart'): Chart {
+  return readGrid(img, name, false)
+}
+function readGrid(img: Pixels, name: string, scaled: boolean): Chart {
   const { width: w, height: h, data } = img
   const off = (x: number, y: number) => (y * w + x) * 4
   const R = (x: number, y: number) => data[off(x, y)]
@@ -126,13 +129,55 @@ export function parseImage(img: Pixels, name = 'Chart'): Chart {
       '3icecream omits BPM values. Enter the starting tempo and confirm all marked changes and stop lengths.',
     )
   } else {
+    // Messaging apps often shrink a full export. Locate the continuous left
+    // border before inferring the 204px column pitch from the header.
+    if (!scaled) {
+      const bands = runs(0, h, (y) => Math.abs(R(0, y) - R(0, 0)) > 20)
+      const band = bands.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0]
+      if (band && band[0] > 15 && band[1] - band[0] > 100) {
+        const n = w < band[0] * 1.5 ? 1 : Math.round(((142 * w) / band[0] + 12) / 204)
+        const width = n * 204 - 12,
+          scale = width / w,
+          height = Math.round(h * scale)
+        if (
+          n >= 1 &&
+          n <= 60 &&
+          Math.abs(w - width) > 3 &&
+          scale <= 4 &&
+          scale >= 0.25 &&
+          width * height <= 48e6
+        ) {
+          const out = new Uint8Array(width * height * 4)
+          for (let y = 0; y < height; y++) {
+            const srcY = Math.floor(((y + 0.5) * h) / height)
+            for (let x = 0; x < width; x++) {
+              const src = off(Math.floor((x + 0.5) / scale), srcY)
+              const dst = (y * width + x) * 4
+              for (let k = 0; k < 3; k++) out[dst + k] = data[src + k]
+            }
+          }
+          const chart = readGrid({ width, height, data: out }, name, true)
+          chart.warnings?.unshift(
+            'Resized image. Check the first measure, BPM, step count and holds against the original.',
+          )
+          return chart
+        }
+      }
+    }
     const border = (y: number) =>
-      Math.abs(R(0, y) - (light ? 168 : 80)) < 5 && Math.abs(G(0, y) - (light ? 175 : 56)) < 5
+      scaled
+        ? Math.abs(R(0, y) - R(0, 0)) > 20
+        : Math.abs(R(0, y) - (light ? 168 : 80)) < 5 && Math.abs(G(0, y) - (light ? 175 : 56)) < 5
     const bounds = runs(0, h, border).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0]
     if (!bounds || bounds[1] - bounds[0] < 140) fail()
     ;[top, bottom] = bounds
     cols = Math.round((w + 12) / 204)
     if (Math.abs(w - (204 * cols - 12)) > 3) fail()
+    if (scaled && cols > 1) {
+      top = 142
+      bottom = top + 30 + Math.round((bottom - top - 30) / 163.2) * 163.2
+      bottom = Math.round(bottom)
+    }
     const ink: Test = (x, y) => (light ? R(x, y) < 155 : R(x, y) > 100)
     const narrow = cols === 1
     const hasLabel = (x: number, y: number) => (light ? R(x, y) < 95 : R(x, y) > 140)
@@ -156,6 +201,13 @@ export function parseImage(img: Pixels, name = 'Chart'): Chart {
       bpm = readDigits(267 + dx, Math.min(319 + dx, w), top - 56, top - 31, ink)
       const lv = readDigits(216 + dx, 249 + dx, top - 56, top - 31, ink)
       level = (challenge ? 'Challenge ' : 'Expert ') + (lv || '')
+    }
+    if (scaled) {
+      // Tiny header digits are easily confused. Leave tempo for confirmation.
+      bpm = 0
+      expected = 0
+      first = 1
+      warnings.push('Enter the starting BPM and first measure from the header.')
     }
     if (bpm < 20 || bpm > 1000) bpm = 0
     laneWidth = 24
@@ -261,6 +313,12 @@ export function parseImage(img: Pixels, name = 'Chart'): Chart {
             else if (r > 158 && g > 145 && b < 66) type = 2
             else if (g > 134 && r < 80 && b < 80) type = 3
             else if (Math.abs(r - 200) < 6 && Math.abs(g - 208) < 6 && Math.abs(b - 80) < 5) type = 4
+          } else if (scaled) {
+            if (r - g > 56 && r - b > 55 && g - b < 50) type = 0
+            else if (b - r > 65 && g - r > 27 && b - g > 20) type = 1
+            else if (r - b > 65 && g - b > 48 && r - g > 16) type = 2
+            else if (g - r > 82 && g - b > 74 && Math.abs(b - r) < 28) type = 3
+            else if (g - b > 40 && g - r > -6 && r > 54) type = 4
           } else {
             if (r > 182 && g < 108 && b < 94) type = 0
             else if (b > 185 && r < 100 && g > 86 && g < 198) type = 1
@@ -272,7 +330,7 @@ export function parseImage(img: Pixels, name = 'Chart'): Chart {
         }
       for (let color = 0; color < 4; color++) {
         const hit = counts[color]
-        for (const [l, r] of runs(0, hit.length, (i) => hit[i] >= 1, 1)) {
+        for (const [l, r] of runs(0, hit.length, (i) => hit[i] >= 1, scaled ? 3 : 1)) {
           const len = r - l
           if (len < size * 0.43) continue
           let sum = 0
@@ -280,7 +338,7 @@ export function parseImage(img: Pixels, name = 'Chart'): Chart {
           if (sum < size * 1.65) continue
           // At low BPM, consecutive green arrows overlap. On vertical
           // lanes their wide shoulders still form separate density peaks.
-          if (!ice && color === 3 && (lane === 1 || lane === 2)) {
+          if (!ice && !scaled && color === 3 && (lane === 1 || lane === 2)) {
             const candidates: number[] = []
             for (let y = l; y < r; y++) if (hit[y] >= 13) candidates.push(y)
             const peaks: number[] = []

@@ -241,7 +241,7 @@ function Shoe({ foot, p }: { foot: Foot; p: Pose }) {
 function BarPlayer({ poses }: { poses: Pose[] }) {
   // Orthographic rear view. Hips turn with the stance, shoulders rotate
   // through a smaller arc, and both hand contacts stay fixed on the rail.
-  const yaw = clamp((poses[0].angle + poses[1].angle) / 102, -1, 1)
+  const yaw = clamp((poses[0].angle + poses[1].angle) / 145, -1, 1)
   const cx = 200 + 18 * (poses[0].x + poses[1].x)
   const y = 177 + 7 * (poses[0].y + poses[1].y) - 4 * (poses[0].lift + poses[1].lift)
   const sx = cx + yaw * 13
@@ -426,7 +426,7 @@ export function Stage({
             : ''
   const showCue = cue && time - rows[i].time < 0.35
   return (
-    <section className={'scene' + (bar ? ' barScene' : '')}>
+    <section className="scene">
       {fun ? (
         <div className="viewselect">No bar · Pad view</div>
       ) : (
