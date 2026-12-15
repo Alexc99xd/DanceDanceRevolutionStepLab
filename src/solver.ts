@@ -557,6 +557,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     sustainedWork = 0,
     stream = 0,
     streamWork = 0,
+    recentTaps = 0,
     previousGap = Infinity,
     recentTravel = 0,
     prev: Row | undefined
@@ -576,6 +577,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
       twist = 0
       stream = 0
       streamWork = 0
+      recentTaps = 0
       previousGap = Infinity
       recentTravel = 0
       sustainedWork = 0
@@ -662,6 +664,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     const follow = tag('Freeze-switch')
       ? clamp((0.25 - (rows[index + 1]?.time ?? Infinity) + row.time) / 0.15, 0, 1)
       : 0
+    const quickSwitch = tag('Foot switch') && !rest ? 0.6 * clamp((0.25 - dt) / 0.15, 0, 1) : 0
     const technical =
       row.shock || ((double || jump) && !turn && !stepJump && !fastJump && !technique)
         ? 0
@@ -670,6 +673,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
               (jump ? 0 : 1.6 * tilt) +
               1.5 * fastJump +
               follow +
+              quickSwitch +
               1.2 * Number(stepJump) +
               sustained +
               (turn ? 0.12 * movement : 0)) *
@@ -719,7 +723,15 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     const bonus = Math.min(1.5, burst * 0.25, sustainedWork * 0.06)
     const rhythm = 0.21 * stream
     const streamScore = rhythm + Math.min(streamWork, 2.5, Math.max(0, 10 - rhythm) * 0.5)
-    const stamina = rounded(Math.max(streamScore, burst + bonus + 0.65 * Math.max(0, burst - 5)))
+    const demandBeforeTaps = Math.max(streamScore, burst + bonus + 0.65 * Math.max(0, burst - 5))
+    // A dense run of planted taps still costs energy. Fade the adjustment
+    // out as the existing stream and burst scores take over.
+    recentTaps = recentTaps * Math.exp(-dt) + (row.hits.some((h) => !h.cue) ? relief : 0)
+    const densityBonus = Math.min(
+      clamp((recentTaps - 3.9) * 0.42, 0, 1.05),
+      0.8 * Math.max(0, 5.9 - demandBeforeTaps),
+    )
+    const stamina = rounded(demandBeforeTaps + densityBonus)
     row.factors = { Speed: speed, Movement: movement, Technical: technical, Stamina: stamina }
     const base = 1 + 0.51 * speed + 0.21 * movement + 0.14 * technical + 0.19 * stamina + technique
     // The technique curve rates an isolated pair. Extended bursts can

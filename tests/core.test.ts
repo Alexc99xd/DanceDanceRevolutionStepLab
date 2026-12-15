@@ -697,3 +697,27 @@ test('ENDYMION Challenge 19 matches the supplied combo, freezes and measure numb
     ],
   )
 })
+
+test('quick foot switches add coordination while quarter-second switches keep their baseline', () => {
+  const rating = (bpm: number) => {
+    const c = phrase('DD', bpm)
+    c.notes[0].foot = 'L'
+    c.notes[1].foot = 'R'
+    const row = solve(c)[1]
+    assert.ok(row.tags.includes('Foot switch'))
+    return row.factors!.Technical
+  }
+  assert.equal(rating(120), 3.3)
+  assert.equal(rating(240), 5.1)
+})
+test('dense level 14 and 15 passages gain about one stamina point', () => {
+  for (const [id, m, previous] of [
+    ['5648', 38, 2.4],
+    ['5653', 10, 4.1],
+    ['5660', 12, 3.7],
+  ] as const) {
+    const c = charts.find((c) => c.id === id)! as Chart
+    const gain = measureScores(solve(c), m - c.first).weighted.Stamina - previous
+    assert.ok(gain >= 0.7 && gain <= 1.2, id)
+  }
+})
