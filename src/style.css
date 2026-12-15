@@ -1726,6 +1726,9 @@ button .noteIcon,
   margin-inline: auto;
   flex: none;
 }
+dialog .thresholdGuide svg {
+  width: min(100%, 454px);
+}
 .thresholdGuide figcaption {
   flex: 1 1 260px;
   display: grid;

@@ -105,6 +105,7 @@ try {
   await go('Practice')
   await page.getByLabel('Player view').selectOption('Bar view')
   await page.getByLabel('Player holding the support bar').waitFor()
+  assert.equal(await page.locator('.dancer use[href="#receptor"]').count(), 1)
   await snap('bar')
   await page.getByLabel('Scroll speed').selectOption('10')
   assert.ok(Math.abs((await time()) - 14.55) < 0.001)
@@ -189,6 +190,7 @@ try {
     ['Play as intended', 'Balanced', 'Least technical', 'Preserve stamina'],
   )
   await page.locator('dialog .thresholdGuide svg').getByText('600 ms').waitFor({ state: 'attached' })
+  await page.getByRole('img', { name: /Crossover LRL .*Double step LLR .*Full beat LL/ }).waitFor()
   await page.getByLabel('Least technical double step threshold').press('ArrowLeft')
   await page.getByLabel('Balanced double step threshold').press('ArrowRight')
   assert.deepEqual(await limits(), ['100', '185', '295', '200'])

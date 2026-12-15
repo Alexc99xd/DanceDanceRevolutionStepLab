@@ -4,8 +4,7 @@ import { ChevronDown, Grid2X2, PersonStanding } from 'lucide-react'
 import { Chart, Foot, feet, clamp } from './chart'
 import { Row, Pose, frame, feetOrder, current } from './solver'
 
-const path =
-  'M0 -32 L30 -3 Q33 0 30 3 L21 12 L11 3 V24 L4 31 H-4 L-11 24 V3 L-21 12 L-30 3 Q-33 0 -30 -3Z'
+const arrow = 'M50 86V19M21 48L50 19L79 48'
 const angles = [-90, 180, 0, 90]
 const panels = [-1, 2, -1, 0, -1, 3, -1, 1, -1]
 const screws = [
@@ -37,25 +36,39 @@ const Platform = memo(function Platform() {
   return (
     <g>
       <defs>
-        <Gradient id="rim" stops={['#fcffff', '#6e7497', '#292c49', '#c2cbec', '#535979', '#dce1ff']} />
-        <Gradient id="metal" stops={['#939bb8', '#656e8c', '#525b79', '#707a98', '#39435f']} />
-        <Gradient id="edge" stops={['#444b6b', '#272c49', '#101425']} />
-        <Gradient id="glass" stops={['#4a506b', '#242839', '#181a32', '#2a2c48']} />
-        <Gradient id="blue" stops={['#64e6ff', '#388fff', '#144db9']} />
-        <Gradient id="pink" stops={['#ffb3ea', '#ff459e', '#cf126a']} />
+        <Gradient id="rim" stops={['#fff', '#898b90', '#46494e', '#fafafa', '#95979a', '#fff']} />
+        <Gradient
+          id="metal"
+          stops={['#96989a', '#c1c2c1', '#eeeeea', '#bcbdbc', '#949696', '#d4d5d4']}
+        />
+        <Gradient id="edge" stops={['#55585b', '#dadada', '#46494c']} />
+        <clipPath id="panelFace">
+          <path d="M20 3H80L97 20V80L80 97H20L3 80V20Z" />
+        </clipPath>
+        {['pink', 'blue'].map((id, i) => (
+          <g key={id}>
+            <Gradient
+              id={id}
+              stops={
+                i
+                  ? ['#042797', '#1676ff', '#0038c4', '#05185a']
+                  : ['#b00044', '#fc2869', '#e50049', '#880538']
+              }
+              horizontal
+            />
+            <Gradient
+              id={id + 'panel'}
+              stops={
+                i
+                  ? ['#174ec8', '#79bcff', '#edfaff', '#8bb6f8']
+                  : ['#cb1457', '#ff95b5', '#fff1f5', '#f782ad']
+              }
+            />
+          </g>
+        ))}
         <pattern id="brush" width="9" height="3" patternUnits="userSpaceOnUse">
           <path d="M0 0h9M2 2h5" stroke="#eeefff" strokeOpacity=".12" strokeWidth=".5" />
         </pattern>
-        <radialGradient id="bluepanel">
-          <stop stopColor="#0aabff" />
-          <stop offset=".64" stopColor="#1358c5" />
-          <stop offset="1" stopColor="#142855" />
-        </radialGradient>
-        <radialGradient id="pinkpanel">
-          <stop stopColor="#ff63b1" />
-          <stop offset=".64" stopColor="#c62a7a" />
-          <stop offset="1" stopColor="#511842" />
-        </radialGradient>
       </defs>
       <rect
         x="-5"
@@ -89,7 +102,7 @@ const Platform = memo(function Platform() {
       />
       {panels.map((lane, j) => {
         const color = lane === 0 || lane === 3 ? 'pink' : 'blue'
-        const light = color === 'blue' ? '#92ddff' : '#ff9cd8'
+        const ink = color === 'blue' ? '#071e71' : '#9b043e'
         return (
           <g key={j} transform={'translate(' + (j % 3) * 100 + ' ' + Math.floor(j / 3) * 100 + ')'}>
             <rect x="1.4" y="1.4" width="97.2" height="97.2" rx="4" fill="url(#edge)" stroke="#1a1e36" />
@@ -105,53 +118,43 @@ const Platform = memo(function Platform() {
             />
             <rect x="3" y="3" width="94" height="94" fill="url(#brush)" />
             {lane >= 0 && (
-              <>
-                <path
-                  d="M20 3H80L97 20V80L80 97H20L3 80V20Z"
-                  fill="url(#glass)"
-                  stroke="#101527"
-                  strokeWidth="2"
-                />
-                <path
-                  d="M23 6H77L94 23V77L77 94H23L6 77V23Z"
-                  fill={'url(#' + color + 'panel)'}
-                  stroke={light}
-                  strokeOpacity=".72"
-                />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  fill="none"
-                  stroke={light}
-                  strokeOpacity=".36"
-                  strokeWidth="2"
-                  strokeDasharray="1 2.5"
-                />
-                <g
-                  transform={'translate(50 50) rotate(' + angles[lane] + ') scale(1.12)'}
-                  strokeLinejoin="round"
-                >
-                  <path d={path} fill={'url(#' + color + ')'} stroke="#14142f" strokeWidth="6" />
-                  <path d={path} fill="none" stroke={light} strokeWidth="3.2" />
+              <g transform={'rotate(' + angles[lane] + ' 50 50)'} clipPath="url(#panelFace)">
+                <rect width="100" height="100" fill={'url(#' + color + 'panel)'} />
+                {[35, 44, 62, 72].map((y) => (
                   <path
-                    d="M-22 1 0 -21 22 1M0 21V-9"
-                    stroke="#fff"
-                    strokeOpacity=".88"
-                    strokeLinecap="round"
-                    strokeWidth="4"
+                    key={y}
+                    d={'M0 ' + y + ' q50 -22 100 0'}
+                    stroke="white"
+                    strokeOpacity=".6"
                     fill="none"
                   />
+                ))}
+                <path d="M7 0V100M93 0V100" stroke={ink} strokeWidth="9" />
+                {[-1, 1].map((side) => (
+                  <text
+                    key={side}
+                    transform={'translate(' + (50 + side * 43) + ' 50) rotate(' + 90 * side + ')'}
+                    fontSize="4"
+                    fill="white"
+                    textAnchor="middle"
+                    letterSpacing=".45"
+                  >
+                    SHOW ME YOUR MOVES
+                  </text>
+                ))}
+                <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={arrow} stroke={ink} strokeWidth="24" />
+                  <path d={arrow} stroke="#fff" strokeWidth="21" />
+                  <path d={arrow} stroke={'url(#' + color + ')'} strokeWidth="17" />
+                  <path d="M21 48L50 19L79 48L50 31Z" fill="#fff" opacity=".25" />
+                  <path d="M50 26V83" stroke="#fff" strokeWidth="6" opacity=".15" />
                 </g>
-                <path d="M5 23 23 5H77L93 21V32L5 58Z" fill="#e3ecff" opacity=".1" />
-              </>
-            )}
-            {j === 4 && (
-              <g transform="translate(29 32)" opacity=".45">
-                <path
-                  d="M2 18 20 1h8l14 17H29l-6-7-8 7zM0 35 18 18h8l14 17H27l-6-7-8 7z"
-                  fill="#151c37"
-                />
+                <circle cx="50" cy="154" r="83" stroke={ink} strokeWidth="2" fill="url(#metal)" />
+                {[78, 69].map((r) => (
+                  <circle key={r} cx="50" cy="154" r={r} fill="none" stroke="#50545c" strokeWidth="3" />
+                ))}
+                <path d="M0 12L100 0V27L0 62Z" fill="white" opacity=".14" />
+                <path d="M20 3H80L97 20V80L80 97H20L3 80V20Z" stroke={ink} fill="none" strokeWidth="4" />
               </g>
             )}
             {screws.map(([x, y], k) => (
@@ -350,14 +353,14 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
           limbs[0].hy +
           'Z'
         }
-        fill="#9583ee"
-        stroke="#9583ee"
+        fill="#494080"
+        stroke="#494080"
         strokeWidth="17"
       />
       <g
         transform={
           'translate(' +
-          (sx - 15 * yaw) +
+          (sx - 4 * yaw) +
           ' ' +
           (y - 65) +
           ') rotate(' +
@@ -367,7 +370,7 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
           ' 1)'
         }
       >
-        <path d="M-13 1L0 -11 13 1 M-13 15L0 3 13 15" fill="none" stroke="#eeeaff" strokeWidth="6" />
+        <use href="#receptor" transform="scale(.67)" />
       </g>
       <path
         d="M78 338V190Q78 173 95 173H305Q322 173 322 190V338"
@@ -391,7 +394,7 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
         <g key={f}>
           <path d={arm} fill="none" stroke="#1b1b38" strokeWidth="20" />
           <path d={arm} fill="none" stroke="#dfdef6" strokeWidth="14" />
-          <circle cx={ox} cy={oy} r="13" fill="#8877dd" />
+          <circle cx={ox} cy={oy} r="13" fill="#51498c" />
           <circle cx={200 + s * 82} cy="173" r="10" fill="#dddff5" stroke="#17182e" strokeWidth="3" />
         </g>
       ))}
