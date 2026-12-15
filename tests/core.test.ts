@@ -1,3 +1,4 @@
+import { parseSM } from '../src/simfile'
 import { encodeGuide, decodeGuide } from '../src/guides'
 import { thresholdFor, restoreOptions, turned, turns } from '../src/chart'
 import { scoobyLimit, measureScores } from '../src/solver'
@@ -757,4 +758,51 @@ test('threshold defaults migrate and survive seed import with per-measure strate
   const seed = decodeGuide(encodeGuide(c, opts, rows))
   assert.equal(thresholdFor(seed.settings!, 'Balanced'), 240)
   assert.equal(thresholdFor(seed.settings!), 135)
+})
+
+const simText = `#TITLE:Practice;#ARTIST:Test;#BPMS:0=120,4=240;#STOPS:2=0.5;
+#NOTES:dance-double::Easy:5::00000000;
+#NOTES:dance-single:Test:Hard:9::
+1002
+M100 // mine plus tap under a right hold
+0M00
+0003
+,
+0001
+M000
+0000
+0000;
+#NOTES:dance-single::Easy:1::1000;`
+test('SM difficulty selection, timing and hold tails', () => {
+  const sm = parseSM(simText)
+  assert.equal(sm.skipped, 1)
+  assert.deepEqual(
+    sm.choices.map((c) => c.label),
+    ['Hard 9 · Test', 'Easy 1'],
+  )
+  const c = sm.choices[0].read()
+  assert.equal(c.notes[1].end, 3)
+  assert.equal(clock(c).time(5), 2.75)
+  assert.equal(countRows(c.notes), 3)
+  assert.equal(sm.choices[1].read().notes.length, 1)
+  assert.throws(
+    () => parseSM(simText.replace('0003', '0000').replace('0001\nM000', '1000\nM000')).choices[0].read(),
+    /unfinished/,
+  )
+  assert.throws(() => parseSM(simText.replace('0M00', '000M')).choices[0].read(), /Overlapping/)
+})
+test('Mines clear only their own lane and survive turns and seeds', () => {
+  const c = parseSM(simText).choices[0].read()
+  for (const turn of turns) {
+    const t = turned(c, turn)
+    const rows = solve(t)
+    assert.equal(rows[1].hits.length, 1)
+    assert.equal(rows[2].hits.length, 0)
+    assert.ok(rows[2].pos.flat().includes(t.notes.find((n) => n.end)!.lane))
+    for (const m of t.mines!) {
+      const poses = frame(rows, clock(t).time(m.beat), m.beat)
+      assert.ok(!poses.some((p) => p.lanes.includes(m.lane)))
+    }
+    assert.deepEqual(decodeGuide(encodeGuide(t, defaultOptions, rows)).mines, t.mines)
+  }
 })

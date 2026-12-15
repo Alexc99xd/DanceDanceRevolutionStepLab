@@ -1,3 +1,4 @@
+import { parseSM } from './simfile'
 import { encodeGuide, decodeGuide, discord } from './guides'
 import type { Row } from './solver'
 import { ArrowIcon } from './Notes'
@@ -62,11 +63,20 @@ export function Modal({
 export function Import({ close, ready }: { close: () => void; ready: (c: Chart) => void }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const [sim, setSim] = useState<ReturnType<typeof parseSM>>()
   async function upload(file?: File) {
     if (!file || busy) return
     setBusy(true)
     setError('')
     try {
+      setSim(undefined)
+      if (/\.sm$/i.test(file.name)) {
+        if (file.size > 8 * 1024 * 1024) throw Error('Choose a .sm file under 8 MB.')
+        const parsed = parseSM(await file.text(), file.name)
+        setSim(parsed)
+        setBusy(false)
+        return
+      }
       const c = await readFile(file)
       ready(c)
     } catch (e) {
@@ -77,8 +87,8 @@ export function Import({ close, ready }: { close: () => void; ready: (c: Chart) 
   return (
     <Modal title="Import chart" close={close}>
       <p>
-        We recommend <strong>Ghoststep</strong> because it includes BPM. For 3icecream, have your tempo
-        changes and stop durations ready.
+        Choose a StepMania <strong>.sm</strong> file for Singles charts with timing, or a Ghoststep or
+        3icecream image.
       </p>
       <label
         className="drop"
@@ -89,22 +99,51 @@ export function Import({ close, ready }: { close: () => void; ready: (c: Chart) 
         }}
       >
         <FileImage size={38} />
-        <strong>{busy ? 'Reading arrows…' : 'Drop a stepchart image here'}</strong>
-        <span>Four-panel PNG · single or multiple columns</span>
+        <strong>{busy ? 'Reading arrows…' : 'Drop a .sm file or chart image here'}</strong>
+        <span>Four panels · .sm, PNG, JPEG or WebP</span>
         <span className="button primary">
           <Upload /> Choose file
         </span>
         <input
           disabled={busy}
-          aria-label="Chart image"
+          aria-label="Chart image or .sm file"
           type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => upload(e.target.files?.[0])}
+          accept=".sm,image/png,image/jpeg,image/webp"
+          onChange={(e) => {
+            upload(e.target.files?.[0])
+            e.target.value = ''
+          }}
         />
       </label>
+      {sim && (
+        <section>
+          <h3>{sim.title} · Singles</h3>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {sim.choices.map((choice, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  try {
+                    ready(choice.read())
+                  } catch (e) {
+                    setError((e as Error).message)
+                  }
+                }}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          {!!sim.skipped && (
+            <p className="small">
+              Skipped {sim.skipped} charts for other modes. Only dance-single is supported.
+            </p>
+          )}
+        </section>
+      )}
       {error && <p className="warning">{error}</p>}
       <p className="small">
-        Your image stays on this device. You can check timing and correct notes after recognition.
+        Your file stays on this device. Check the timing before opening your chart.
       </p>
     </Modal>
   )
@@ -171,6 +210,7 @@ export function TimingForm({
       >
         <p>
           {c.source} · {countRows(c.notes)} steps · {c.notes.filter((n) => n.end).length} holds
+          {!!c.mines?.length && <> · {c.mines.length} mines</>}
         </p>
         {c.warnings?.map((w) => (
           <div className="warning" key={w}>
@@ -518,7 +558,8 @@ export function Help({ close }: { close: () => void }) {
       <p>
         <strong>Freeze-switch</strong> means release a hold and press it with the other foot at the mint
         marker. A purple <strong>ghost step</strong> is an optional rhythm tap. A cyan{' '}
-        <strong>shock</strong> means clear all four arrows. Move both feet to the center until it passes.
+        <strong>mine</strong> means keep both feet off just the marked panel. A <strong>shock</strong>{' '}
+        means clear all four arrows. Move both feet to the center until it passes.
       </p>
       <p>
         The planner compares entries and exits across the whole chart. It favors alternating at speed and

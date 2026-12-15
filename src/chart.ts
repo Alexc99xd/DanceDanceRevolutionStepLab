@@ -11,6 +11,7 @@ export type Chart = {
   level: string
   first: number
   notes: Note[]
+  mines?: { beat: number; lane: number }[]
   bpm: number
   events: Timing[]
   source: string
@@ -86,7 +87,8 @@ export const quant = (beat: number) => {
 export const formatTime = (s: number) =>
   Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 export const measure = (c: Chart, b: number) => Math.floor((b + 0.00001) / 4) + c.first
-export const lastBeat = (c: Chart) => Math.max(...c.notes.map((n) => n.end ?? n.beat), 0)
+export const lastBeat = (c: Chart) =>
+  Math.max(...(c.mines ?? []).map((m) => m.beat), ...c.notes.map((n) => n.end ?? n.beat), 0)
 export const totalBeats = (c: Chart) => 4 * (Math.floor(lastBeat(c) / 4) + 1)
 export function clock(c: Chart) {
   // The head on a stopped beat is played on arrival. The following interval starts on release.
@@ -148,6 +150,7 @@ export function turned(c: Chart, turn: Turn): Chart {
     turn,
     id: turn === 'Normal' ? baseId : baseId + '~' + turn,
     strategies: undefined,
+    mines: c.mines?.map(({ beat, lane }) => ({ beat, lane: panels[turn][from.indexOf(lane)] })),
     notes: sorted(
       c.notes.map(({ lane, beat, end }) => ({ lane: panels[turn][from.indexOf(lane)], beat, end })),
     ),

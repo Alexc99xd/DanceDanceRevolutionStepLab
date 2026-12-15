@@ -285,15 +285,17 @@ function App() {
   function inspect(a: Chart) {
     // Use metadata from a bundled chart only when every recognized panel
     // and note offset agrees. Preserve the new reading and all timing prompts.
-    const match = defaults.find(
-      (b) =>
-        a.notes.length === b.notes.length &&
-        a.notes.every(
-          (n, i) =>
-            n.lane === b.notes[i].lane &&
-            Math.abs(n.beat - a.notes[0].beat - (b.notes[i].beat - b.notes[0].beat)) < 0.0001,
-        ),
-    )
+    const match =
+      a.source !== 'StepMania .sm' &&
+      defaults.find(
+        (b) =>
+          a.notes.length === b.notes.length &&
+          a.notes.every(
+            (n, i) =>
+              n.lane === b.notes[i].lane &&
+              Math.abs(n.beat - a.notes[0].beat - (b.notes[i].beat - b.notes[0].beat)) < 0.0001,
+          ),
+      )
     pendingSet(
       match ? { ...a, title: match.title, artist: match.artist, level: a.level || match.level } : a,
     )

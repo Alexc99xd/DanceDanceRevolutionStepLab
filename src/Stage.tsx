@@ -1,10 +1,10 @@
-import { NoteMark, ShockStrip } from './Notes'
+import { NoteMark, ShockStrip, MineMark } from './Notes'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Grid2X2, PersonStanding } from 'lucide-react'
-import { Chart, Foot, feet, clamp } from './chart'
+import { Chart, Foot, feet, clamp, dirs } from './chart'
 import { Row, Pose, frame, feetOrder, current } from './solver'
 
-const arrow = 'M50 86V19M21 48L50 19L79 48'
+const arrow = 'M50 85V18M25 46L50 18L75 46'
 const angles = [-90, 180, 0, 90]
 const panels = [-1, 2, -1, 0, -1, 3, -1, 1, -1]
 const screws = [
@@ -48,20 +48,11 @@ const Platform = memo(function Platform() {
         {['pink', 'blue'].map((id, i) => (
           <g key={id}>
             <Gradient
-              id={id}
-              stops={
-                i
-                  ? ['#042797', '#1676ff', '#0038c4', '#05185a']
-                  : ['#b00044', '#fc2869', '#e50049', '#880538']
-              }
-              horizontal
-            />
-            <Gradient
               id={id + 'panel'}
               stops={
                 i
-                  ? ['#174ec8', '#79bcff', '#edfaff', '#8bb6f8']
-                  : ['#cb1457', '#ff95b5', '#fff1f5', '#f782ad']
+                  ? ['#4898d5', '#63a9dd', '#deeff9', '#eff5fa']
+                  : ['#d24982', '#e478a5', '#fae2eb', '#f9eef4']
               }
             />
           </g>
@@ -102,7 +93,9 @@ const Platform = memo(function Platform() {
       />
       {panels.map((lane, j) => {
         const color = lane === 0 || lane === 3 ? 'pink' : 'blue'
-        const ink = color === 'blue' ? '#071e71' : '#9b043e'
+        const ink = color === 'blue' ? '#0076c7' : '#c90054'
+        const light = color === 'blue' ? '#56c7f9' : '#fa58ae'
+        const face = color === 'blue' ? '#026ae9' : '#eb0347'
         return (
           <g key={j} transform={'translate(' + (j % 3) * 100 + ' ' + Math.floor(j / 3) * 100 + ')'}>
             <rect x="1.4" y="1.4" width="97.2" height="97.2" rx="4" fill="url(#edge)" stroke="#1a1e36" />
@@ -120,7 +113,7 @@ const Platform = memo(function Platform() {
             {lane >= 0 && (
               <g transform={'rotate(' + angles[lane] + ' 50 50)'} clipPath="url(#panelFace)">
                 <rect width="100" height="100" fill={'url(#' + color + 'panel)'} />
-                {[35, 44, 62, 72].map((y) => (
+                {[26, 38, 68, 75].map((y) => (
                   <path
                     key={y}
                     d={'M0 ' + y + ' q50 -22 100 0'}
@@ -143,18 +136,29 @@ const Platform = memo(function Platform() {
                   </text>
                 ))}
                 <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={arrow} stroke={ink} strokeWidth="24" />
-                  <path d={arrow} stroke="#fff" strokeWidth="21" />
-                  <path d={arrow} stroke={'url(#' + color + ')'} strokeWidth="17" />
-                  <path d="M21 48L50 19L79 48L50 31Z" fill="#fff" opacity=".25" />
-                  <path d="M50 26V83" stroke="#fff" strokeWidth="6" opacity=".15" />
+                  <path d={arrow} stroke="white" strokeWidth="22" />
+                  <path d={arrow} stroke={ink} strokeWidth="19.5" />
+                  <path d={arrow} stroke="white" strokeWidth="17" />
+                  <path d={arrow} stroke={face} strokeWidth="14" />
+                  <path
+                    d="M50 11A7 7 0 0 0 44.8 13.3L19.8 41.3Q15 47 20 51L50 23V80H43V38L50 23Z"
+                    fill={light}
+                  />
+                  <path d="M50 23L80 51Q74 56 69.8 50.7L57 36Z" fill="#000" opacity=".18" />
                 </g>
-                <circle cx="50" cy="154" r="83" stroke={ink} strokeWidth="2" fill="url(#metal)" />
-                {[78, 69].map((r) => (
-                  <circle key={r} cx="50" cy="154" r={r} fill="none" stroke="#50545c" strokeWidth="3" />
+                <circle cx="50" cy="153" r="83" stroke={ink} strokeWidth="2" fill="white" />
+                {[76, 69].map((r) => (
+                  <circle
+                    key={r}
+                    cx="50"
+                    cy="153"
+                    r={r}
+                    fill="none"
+                    stroke="#999"
+                    strokeWidth={r === 76 ? 2 : 5}
+                  />
                 ))}
-                <path d="M0 12L100 0V27L0 62Z" fill="white" opacity=".14" />
-                <path d="M20 3H80L97 20V80L80 97H20L3 80V20Z" stroke={ink} fill="none" strokeWidth="4" />
+                <path d="M12 80V14L20 6H80L88 14V80" stroke={ink} fill="none" strokeWidth="1.6" />
               </g>
             )}
             {screws.map(([x, y], k) => (
@@ -372,24 +376,9 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
       >
         <use href="#receptor" transform="scale(.67)" />
       </g>
-      <path
-        d="M78 338V190Q78 173 95 173H305Q322 173 322 190V338"
-        fill="none"
-        stroke="#10112b"
-        strokeWidth="18"
-      />
-      <path
-        d="M78 338V190Q78 173 95 173H305Q322 173 322 190V338"
-        fill="none"
-        stroke="#6a648b"
-        strokeWidth="11"
-      />
-      <path
-        d="M78 333V190Q78 170 95 170H305Q322 170 322 190V333"
-        fill="none"
-        stroke="#e2d9ff"
-        strokeWidth="3"
-      />
+      <path d="M94 173H306" fill="none" stroke="#10112b" strokeWidth="18" />
+      <path d="M94 173H306" fill="none" stroke="#262633" strokeWidth="11" />
+      <path d="M94 170H306" fill="none" stroke="#797988" strokeWidth="3" />
       {limbs.map(({ arm, f, s, ox, oy }) => (
         <g key={f}>
           <path d={arm} fill="none" stroke="#1b1b38" strokeWidth="20" />
@@ -417,8 +406,9 @@ export function Stage({
   const bar = view && !fun
   const poses = frame(rows, time, beat)
   const i = current(rows, time)
-  const cue =
-    rows[i]?.spin != null
+  const cue = rows[i]?.mines
+    ? 'Mine · Avoid ' + rows[i].mines!.map((l) => dirs[l]).join(' + ')
+    : rows[i]?.spin != null
       ? 'Spin · ' + (rows[i].spin! < 0 ? '↶' : '↷') + Math.abs(rows[i].spin!) + '°'
       : rows[i]?.shock
         ? 'Shock · Center both feet'
@@ -518,7 +508,8 @@ export function Highway({
   const shown = rows.filter(
     (r) =>
       r.beat < beat + lookAhead &&
-      (r.shock ? r.beat >= beat - 0.12 : r.hits.some((n) => (n.end ?? n.beat) >= beat - 0.12)),
+      (((r.shock || r.mines) && r.beat >= beat - 0.12) ||
+        r.hits.some((n) => (n.end ?? n.beat) >= beat - 0.12)),
   )
   return (
     <section className="highway">
@@ -590,6 +581,16 @@ export function Highway({
               onClick={() => onSeek?.(r.beat)}
               style={{ cursor: onSeek ? 'pointer' : 'default' }}
             >
+              {r.beat >= beat - 0.12 &&
+                r.mines?.map((l) => (
+                  <MineMark
+                    key={'m' + l}
+                    lane={l}
+                    x={laneX(l)}
+                    y={pos(r.beat)}
+                    size={Math.min(48, spacing)}
+                  />
+                ))}
               {r.shock && (
                 <g transform={'translate(240 ' + pos(r.beat) + ')'}>
                   <ShockStrip width={258} />

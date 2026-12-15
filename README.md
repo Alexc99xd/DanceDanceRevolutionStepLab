@@ -57,6 +57,16 @@ Run `npm run build` to validate and generate the guides. Preview the built site 
 
 ## Import and timing
 
+### StepMania
+
+Choose **Import chart**, drop a UTF-8 `.sm` file, select a **dance-single** difficulty and confirm timing. The file stays local. The clock starts on chart beat zero, so the audio offset is unused. BPM changes and stops apply to all difficulties. The reader uses four beats per measure and snaps rows to 48 ticks per beat.
+
+A red × means **mine**. Keep both feet off that lane at that instant. Other lanes can still have taps and holds. Mines follow turn mods and seeds, and do not count as steps. The guide shows rolls as holds, skips fakes and keysounds, and rejects lifts and unsupported timing. Check flagged three- and four-panel rows with brackets enabled. Some still need a manual solution.
+
+Format references include [simfile note data](https://github.com/garcia/simfile/blob/main/simfile/notes/__init__.py), [StepMania’s SM loader](https://github.com/stepmania/stepmania/blob/5_1-new/src/NotesLoaderSM.cpp) and [Project OutFox’s SM notes](https://outfox.wiki/en/dev/mode-support/sm-support).
+
+### Images
+
 1. Choose **Import chart** and drop a single-player PNG. Use an original light or dark Ghoststep export with borders and header, or a native four-panel 3icecream export with beat lines. Resized Ghoststep PNGs are normalized to the column grid. Confirm the BPM and first measure manually when the header is small. For dense passages, export with more spacing. Enlarging a blurry screenshot cannot recover overlapping notes.
 2. Confirm the first measure, starting BPM, changes and stops. Enter any missing values. The clock uses four beats per measure. Beat 1 is the start of the measure. A stop is measured in seconds after the note at that beat.
 3. Check the step count and inspect dense or ambiguous passages in the editor. Simultaneous arrows count as one scored row. A matching row count can still hide timing errors.

@@ -230,95 +230,124 @@ export function Editor({
                 </button>
               </div>
             ) : (
-              r.hits.map((h) => {
-                if (h.cue)
-                  return (
-                    <div className="editrow cueRow" key={h.beat + ':' + h.lane}>
-                      <button className="bare" onClick={() => preview(h.beat)}>
-                        {+(h.beat - start + 1).toFixed(3)}
-                      </button>
-                      <span>
-                        <ArrowIcon lane={h.lane} cue={h.cue} /> {dirs[h.lane]}
-                      </span>
-                      <strong style={{ color: feet[h.foot] }}>{h.foot} foot</strong>
-                      <span style={{ gridColumn: '4 / 7' }}>
-                        {h.cue === 'ghost'
-                          ? 'Ghost step · Optional'
-                          : 'Freeze-switch · Take over the hold'}
-                      </span>
-                    </div>
-                  )
-                const n = c.notes.find((n) => n.beat === h.beat && n.lane === h.lane)!
-                return (
-                  <div key={n.beat + ':' + n.lane} className="editrow">
-                    <button
-                      className="bare"
-                      title="Preview from this step"
-                      onClick={() => preview(n.beat)}
-                    >
-                      {+(n.beat - start + 1).toFixed(3)}
+              [
+                r.mines?.map((l) => (
+                  <div className="editrow" key={'mine' + r.beat + ':' + l}>
+                    <button className="bare" onClick={() => preview(r.beat)}>
+                      {+(r.beat - start + 1).toFixed(3)}
                     </button>
-                    <span>
-                      <ArrowIcon lane={h.lane} beat={h.beat} /> {dirs[n.lane]}
-                    </span>
-                    <div className="footchoice">
-                      {(['Auto', 'L', 'R'] as const).map((k) => (
-                        <button
-                          key={k}
-                          className={k === (n.foot ?? 'Auto') ? 'selected' : ''}
-                          onClick={() => edit(n, { foot: k === 'Auto' ? undefined : k })}
-                        >
-                          {k === 'Auto' ? 'Auto · ' + h.foot : k}
-                        </button>
-                      ))}
-                      {n.foot && <LockKeyhole size={13} />}
-                    </div>
-                    <div>
-                      <input
-                        aria-label="Hold length"
-                        key={n.end}
-                        type="number"
-                        min="0"
-                        max="128"
-                        step="any"
-                        defaultValue={n.end ? +(n.end - n.beat).toFixed(5) : 0}
-                        onBlur={(e) => {
-                          const length = snap(clamp(+e.target.value, 0, 128))
-                          const next = c.notes.find(
-                            (o) => (o.lane === n.lane || o.lane === 4) && o.beat > n.beat,
-                          )
-                          const end = length
-                            ? Math.min(n.beat + length, next?.beat ?? Infinity)
-                            : undefined
-                          if (n.end !== end) edit(n, { end })
-                          e.target.value = String(end ? end - n.beat : 0)
-                        }}
-                      />
-                      {n.end && (
-                        <label className="relift">
-                          <input
-                            type="checkbox"
-                            checked={!!n.rehit}
-                            onChange={(e) => edit(n, { rehit: e.target.checked })}
-                          />
-                          Switch feet
-                        </label>
-                      )}
-                    </div>
-                    <span className={r.issue ? 'warntext' : 'small'}>
-                      {r.issue || r.tags.join(' · ') || 'Alternate'}
-                    </span>
+                    <strong className="warning">× {dirs[l]}</strong>
+                    <span style={{ gridColumn: '3 / 6' }}>Mine · Keep this panel clear</span>
                     <button
                       className="icon"
-                      aria-label="Delete note"
-                      disabled={c.notes.length === 1}
-                      onClick={() => edit(n, null)}
+                      aria-label={'Delete ' + dirs[l] + ' mine'}
+                      onClick={() =>
+                        update({
+                          ...c,
+                          mines: c.mines?.filter((m) => m.beat !== r.beat || m.lane !== l),
+                        })
+                      }
                     >
                       <Trash2 />
                     </button>
                   </div>
-                )
-              })
+                )),
+                r.hits.map((h) => {
+                  if (h.cue)
+                    return (
+                      <div className="editrow cueRow" key={h.beat + ':' + h.lane}>
+                        <button className="bare" onClick={() => preview(h.beat)}>
+                          {+(h.beat - start + 1).toFixed(3)}
+                        </button>
+                        <span>
+                          <ArrowIcon lane={h.lane} cue={h.cue} /> {dirs[h.lane]}
+                        </span>
+                        <strong style={{ color: feet[h.foot] }}>{h.foot} foot</strong>
+                        <span style={{ gridColumn: '4 / 7' }}>
+                          {h.cue === 'ghost'
+                            ? 'Ghost step · Optional'
+                            : 'Freeze-switch · Take over the hold'}
+                        </span>
+                      </div>
+                    )
+                  const n = c.notes.find((n) => n.beat === h.beat && n.lane === h.lane)!
+                  return (
+                    <div key={n.beat + ':' + n.lane} className="editrow">
+                      <button
+                        className="bare"
+                        title="Preview from this step"
+                        onClick={() => preview(n.beat)}
+                      >
+                        {+(n.beat - start + 1).toFixed(3)}
+                      </button>
+                      <span>
+                        <ArrowIcon lane={h.lane} beat={h.beat} /> {dirs[n.lane]}
+                      </span>
+                      <div className="footchoice">
+                        {(['Auto', 'L', 'R'] as const).map((k) => (
+                          <button
+                            key={k}
+                            className={k === (n.foot ?? 'Auto') ? 'selected' : ''}
+                            onClick={() => edit(n, { foot: k === 'Auto' ? undefined : k })}
+                          >
+                            {k === 'Auto' ? 'Auto · ' + h.foot : k}
+                          </button>
+                        ))}
+                        {n.foot && <LockKeyhole size={13} />}
+                      </div>
+                      <div>
+                        <input
+                          aria-label="Hold length"
+                          key={n.end}
+                          type="number"
+                          min="0"
+                          max="128"
+                          step="any"
+                          defaultValue={n.end ? +(n.end - n.beat).toFixed(5) : 0}
+                          onBlur={(e) => {
+                            const length = snap(clamp(+e.target.value, 0, 128))
+                            const next = c.notes.find(
+                              (o) => (o.lane === n.lane || o.lane === 4) && o.beat > n.beat,
+                            )
+                            const end = length
+                              ? Math.min(
+                                  n.beat + length,
+                                  next?.beat ?? Infinity,
+                                  ...(c.mines ?? [])
+                                    .filter((m) => m.lane === n.lane && m.beat > n.beat)
+                                    .map((m) => m.beat),
+                                )
+                              : undefined
+                            if (n.end !== end) edit(n, { end })
+                            e.target.value = String(end ? end - n.beat : 0)
+                          }}
+                        />
+                        {n.end && (
+                          <label className="relift">
+                            <input
+                              type="checkbox"
+                              checked={!!n.rehit}
+                              onChange={(e) => edit(n, { rehit: e.target.checked })}
+                            />
+                            Switch feet
+                          </label>
+                        )}
+                      </div>
+                      <span className={r.issue ? 'warntext' : 'small'}>
+                        {r.issue || r.tags.join(' · ') || 'Alternate'}
+                      </span>
+                      <button
+                        className="icon"
+                        aria-label="Delete note"
+                        disabled={c.notes.length === 1}
+                        onClick={() => edit(n, null)}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  )
+                }),
+              ]
             ),
           )}
         </div>
@@ -329,6 +358,7 @@ export function Editor({
             const b = snap(start + Number(beat) - 1)
             if (
               b >= start + 4 ||
+              c.mines?.some((m) => m.beat === b && (lane === 4 || lane === m.lane)) ||
               c.notes.some(
                 (n) =>
                   (n.lane === lane || n.lane === 4 || lane === 4) &&
@@ -544,6 +574,7 @@ export function Deck({
                 <div className="pattern">
                   {info.section.map((r) => (
                     <div key={r.beat}>
+                      {r.mines?.map((l) => <span key={'m' + l}>× Avoid {dirs[l]}</span>)}
                       {r.shock && (
                         <span className="electric">
                           ⚡<small>Shock</small>

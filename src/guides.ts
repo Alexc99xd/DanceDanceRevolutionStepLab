@@ -23,6 +23,7 @@ export function encodeGuide(c: Chart, opts: Options, rows: Row[]) {
     bpm: c.bpm,
     first: c.first,
     events: c.events,
+    mines: c.mines,
     turn: c.turn ?? 'Normal',
     strategies: c.strategies,
     opts,
@@ -117,7 +118,22 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
     ghosts: !!o.ghosts,
     brackets: !!o.brackets,
   }
+  const mines: Chart['mines'] = d.mines
+  if (mines !== undefined) {
+    valid(Array.isArray(mines) && mines.length + notes.length <= 6000)
+    for (const m of mines) {
+      valid(m && num(m.beat) && num(m.lane, 0, 3) && Number.isInteger(m.lane))
+      const key = m.beat + ':' + m.lane
+      valid(
+        !seen.has(key) &&
+          !seen.has(m.beat + ':4') &&
+          !notes.some((n) => n.lane === m.lane && n.beat < m.beat && n.end && n.end > m.beat),
+      )
+      seen.add(key)
+    }
+  }
   const c: Chart = {
+    mines,
     id,
     baseId: d.turn === 'Normal' ? id : id + '-base',
     turn: d.turn,
@@ -147,6 +163,7 @@ export function routeKey(c: Chart, o: Options) {
     c.bpm,
     c.events,
     c.notes,
+    c.mines,
     c.strategies,
     o.strategy,
     o.brackets,

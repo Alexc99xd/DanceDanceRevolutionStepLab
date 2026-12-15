@@ -1,4 +1,4 @@
-import { NoteMark, ArrowIcon, ShockStrip } from './Notes'
+import { NoteMark, ArrowIcon, ShockStrip, MineMark } from './Notes'
 import { ThresholdGuide } from './ThresholdGuide'
 import { useEffect, useMemo, useRef, useState, memo } from 'react'
 import {
@@ -275,6 +275,7 @@ export const hint: Record<string, string> = {
   'Foot switch': 'Change feet on the same panel.',
   'Freeze-switch': 'Lift off the hold and re-press it with the other foot at each mint cue.',
   'Ghost step': 'Tap the purple arrow to keep time. This step is optional.',
+  Mine: 'Keep both feet off the marked panel. Other panels are still playable.',
   Shock: 'Clear all four arrows. Bring both feet to the center until the shock passes.',
   Reset: 'Recenter the free foot to avoid turning away from the bar.',
   Alternate: 'Keep alternating feet and aim for the inner edges of the panels.',
@@ -284,6 +285,7 @@ export function sectionInfo(rows: Row[], start: number, end: number) {
   const tag =
     [
       'Spin',
+      'Mine',
       'Shock',
       'Freeze-switch',
       'Foot switch',
@@ -327,6 +329,7 @@ const Comparisons = memo(function Comparisons({
         'Candle',
         'Jump',
         'Bracket',
+        'Mine',
         'Shock',
         'Ghost step',
         'Spin',
@@ -360,7 +363,8 @@ const Comparisons = memo(function Comparisons({
   const score = pace(30 / maxRate, threshold)
   // The planner times scored notes before inserting optional ghost steps.
   let previous = fastest ? rows.indexOf(fastest) - 1 : -1
-  while (previous >= 0 && rows[previous].hits[0]?.cue === 'ghost') previous--
+  while (previous >= 0 && (rows[previous].hits[0]?.cue === 'ghost' || !rows[previous].hits.length))
+    previous--
   const pair =
     previous >= 0 && (outside || at(rows[previous]))
       ? { first: rows[previous].hits[0], second: fastest.hits[0], rate: maxRate }
@@ -497,6 +501,11 @@ const MeasureStrip = memo(function MeasureStrip({
               fill="#77bb7e"
             />
           ),
+      )}
+      {selected.map((r) =>
+        r.mines?.map((l) => (
+          <MineMark key={r.beat + ':' + l} lane={l} x={13 + 24 * l} y={y(r.beat)} size={16} />
+        )),
       )}
       {selected.map(
         (r) =>
@@ -654,6 +663,11 @@ export function Overview({ p, save, edit }: { p: Playback; save: () => void; edi
         <div className="steps">
           {section.map((r) => (
             <button key={r.beat} className={now === r ? 'current' : ''} onClick={() => skip(r.beat)}>
+              {r.mines?.map((l) => (
+                <span key={'m' + l} className="warning">
+                  ×<small>Avoid {dirs[l]}</small>
+                </span>
+              ))}
               {r.shock && (
                 <span className="electric">
                   ⚡<small>Shock</small>

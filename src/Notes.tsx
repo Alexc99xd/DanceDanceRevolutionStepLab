@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react'
-import { Chart, Foot, feet, measure, quant, clock } from './chart'
+import { Chart, Foot, dirs, feet, measure, quant, clock } from './chart'
 import { Hit, Row } from './solver'
 
 // Each pair maps the PNG's bright rim and darker bevel to a subdivision color.
@@ -136,6 +136,19 @@ export function ArrowIcon(p: Props) {
     </svg>
   )
 }
+export function MineMark({ lane, x, y, size }: { lane: number; x: number; y: number; size: number }) {
+  return (
+    <g
+      transform={'translate(' + x + ' ' + y + ') scale(' + size / 40 + ')'}
+      role="img"
+      aria-label={'Mine · Avoid ' + dirs[lane]}
+    >
+      <circle r="18" fill="#200e19" stroke="#ff5566" strokeWidth="3" />
+      <path d="M-8 -8L8 8M-8 8L8 -8" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+    </g>
+  )
+}
+
 export function ShockStrip({ width = 338 }: { width?: number }) {
   return (
     <g transform={'scale(' + width / 338 + ')'} aria-label="Shock arrow">
@@ -236,6 +249,11 @@ export function TimingChart({
                   fill="#479676"
                 />
               ),
+          )}
+          {displayed.map((r) =>
+            r.mines?.map((l) => (
+              <MineMark key={r.beat + ':' + l} lane={l} x={61.5 + l * 39} y={y(r.beat)} size={24} />
+            )),
           )}
           {displayed.map(
             (r) =>

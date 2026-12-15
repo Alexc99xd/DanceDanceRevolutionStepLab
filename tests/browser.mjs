@@ -201,6 +201,18 @@ try {
   await go('Footwork settings')
   assert.deepEqual(await limits(), ['100', '180', '295', '200'])
   await go('Apply footwork')
+  await go('Import chart')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Example.sm',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      '#TITLE:Mine test;#BPMS:0=140;#NOTES:dance-single::Hard:9::1000 M001 0000 0100;',
+    ),
+  })
+  await go('Hard 9')
+  await go('Open chart')
+  await page.getByLabel('Mine · Avoid Left').first().waitFor()
+  assert.equal(await page.locator('h1').innerText(), 'Mine test')
   if (fs.existsSync(base)) {
     await go('Import chart')
     const file = base + '/IMG_5652.png'

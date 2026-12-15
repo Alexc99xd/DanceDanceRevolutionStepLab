@@ -35,6 +35,7 @@ export type Row = {
   effort: number
   travel: number[]
   shock?: boolean
+  mines?: number[]
   spin?: number
   scoobyRun?: boolean
   rate?: number
@@ -485,8 +486,10 @@ export function measureScores(rows: Row[], index: number) {
   const start = index * 4
   const current = rows.filter((r) => r.beat >= start && r.beat < start + 4)
   const previous = rows.filter((r) => r.beat >= start - 4 && r.beat < start)
-  const first = current.find((r) => !r.tags.includes('Ghost step'))
-  const last = previous.filter((r) => !r.tags.includes('Ghost step')).at(-1)
+  const first = current.find((r) => !r.tags.includes('Ghost step') && (!r.mines || r.hits.length))
+  const last = previous
+    .filter((r) => !r.tags.includes('Ghost step') && (!r.mines || r.hits.length))
+    .at(-1)
   const blend = !!(first && last && first.beat - last.beat < 2)
   const peaks = (part: Row[]) => ({
     ...measureFactors(part),
@@ -906,6 +909,39 @@ export function solve(c: Chart, opts = defaultOptions) {
   }
   const result = opts.ghosts ? withGhosts(rows, timer) : rows
   assess(result, c, opts)
+  return avoidMines(result, c, timer.time)
+}
+
+// Insert hazards after scoring so they never consume a step or split a run.
+// Keep a displaced foot off its old lane until its next actual placement.
+function avoidMines(rows: Row[], c: Chart, time: (b: number) => number) {
+  if (!c.mines?.length) return rows
+  const byBeat = new Map(rows.map((r) => [r.beat, r]))
+  for (const { beat, lane } of c.mines) {
+    let row = byBeat.get(beat)
+    if (!row) {
+      row = { beat, time: time(beat), hits: [], pos: [], turn: 0, tags: [], travel: [0, 0], effort: 0 }
+      byBeat.set(beat, row)
+    }
+    if (!row.mines) row.tags.push('Mine')
+    ;(row.mines ??= []).push(lane)
+  }
+  let last = [[4], [5]]
+  const result = [...byBeat.values()].sort((a, b) => a.beat - b.beat)
+  for (const r of result) {
+    if (r.hits.some((h) => h.cue === 'ghost' && r.mines?.includes(h.lane))) {
+      r.hits = []
+      r.tags = ['Mine']
+      r.pos = last
+    }
+    r.pos = feetOrder.map((foot, i) => {
+      const placed = r.hits.some((h) => h.foot === foot)
+      const planned = r.pos[i] ?? last[i]
+      const remaining = planned.filter((l) => !r.mines?.includes(l) && (placed || last[i].includes(l)))
+      return remaining.length ? remaining : [4 + i]
+    })
+    last = r.pos
+  }
   return result
 }
 
