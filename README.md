@@ -1,6 +1,6 @@
 # StepLab
 
-StepLab is a four-panel DDR footwork trainer. Load one of 21 practice charts or import a chart image, choose a turn and footwork style, then loop a passage or review it from memory. A release precomputes guides for all four turns. Image recognition and replanning after edits run in your browser. Your edits, review history and preferences stay in local storage for the current browser profile and site address. Clearing site data removes those changes.
+StepLab is a four-panel DDR footwork trainer. Load one of 22 practice charts or import a chart image, choose a turn and footwork style, then loop a passage or review it from memory. A release precomputes guides for all four turns. Image recognition and replanning after edits run in your browser. Your edits, review history and preferences stay in local storage for the current browser profile and site address. Clearing site data removes those changes.
 
 ## Run locally
 
@@ -63,13 +63,13 @@ Run `npm run build` to validate and generate the guides. Preview the built site 
 
 The reader locates the grid and splits colored pixel clusters into lanes, arrows and hold tails. It snaps to a 48-tick beat grid. Printed labels and bar numbers vary by format. Filled short freezes are modeled as 1/16 of a beat. Check close subdivisions, partial hold tails and obscured timing markers. Camera photos, doubles charts, nonstandard time signatures, warps and scroll gimmicks are outside the supported formats.
 
-The bundled charts use the supplied Ghoststep and 3icecream references, including [び (Bi)](https://3icecream.com/ddr/song_details/QD9Ib18D9lIO10O19d16PbPb68q1190d). Some timing values missing from the images are filled from matching 3icecream charts in `scripts/samples.ts`. Wadatsumi uses video estimates of 1.132 s at measure 17 and 0.377 s at measure 79. Use **Timing** to adjust them.
+The bundled charts use the supplied Ghoststep and 3icecream references, including [ENDYMION Challenge 19](https://3icecream.com/ddr/song_details/PO9Pl1q896bDDl89qQb98D80DQoPio1I) and [び (Bi)](https://3icecream.com/ddr/song_details/QD9Ib18D9lIO10O19d16PbPb68q1190d). Some timing values missing from the images are filled from matching 3icecream charts in `scripts/samples.ts`. Wadatsumi uses video estimates of 1.132 s at measure 17 and 0.377 s at measure 79. Use **Timing** to adjust them.
 
 ## Shared deployment
 
 Pushing StepLab main dispatches the Discrillion shared build with the existing StepLab Actions secret `SHARED_BUILD_DISPATCH_TOKEN`. The token needs Actions write access on Discrillion. The shared build publishes its tested container and requests the Render deployment. Keep the Render deploy hook in the shared repo.
 
-The build creates 84 default guides under `dist/guides/` plus approved entries. The gateway loads those files into `steplab_guides` in the existing Discrillion SQLite database using `DISCORILLION_RATINGS_PATH` on the persistent Render disk. Check the `X-StepLab-Storage` header on `/steplab/guides/5650.json` for `sqlite` or the static fallback `release`. No database credentials belong in the frontend. Local changes are never uploaded.
+The build creates 88 default guides under `dist/guides/` plus approved entries. The gateway loads those files into `steplab_guides` in the existing Discrillion SQLite database using `DISCORILLION_RATINGS_PATH` on the persistent Render disk. Check the `X-StepLab-Storage` header on `/steplab/guides/5650.json` for `sqlite` or the static fallback `release`. No database credentials belong in the frontend. Local changes are never uploaded.
 
 ## Build and verify
 

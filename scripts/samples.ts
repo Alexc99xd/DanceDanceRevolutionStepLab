@@ -100,16 +100,19 @@ for (const file of readdirSync(path).filter((f) => /^(IMG_\d+|\w+-4-x[\w-]+)\.pn
 }
 // Singles Challenge, matching the supplied 3icecream export.
 const bi: string[][] = JSON.parse(readFileSync('scripts/bi.json', 'utf8'))
-const biNotes: import('../src/chart').Note[] = []
-bi.forEach((bar, m) =>
-  bar.forEach((line, i) => {
-    const beat = m * 4 + (4 * i) / bar.length
-    Array.from(line).forEach((ch, lane) => {
-      if (ch === '1' || ch === '2') biNotes.push({ beat, lane })
-      if (ch === '3') biNotes.filter((n) => n.lane === lane).at(-1)!.end = beat
-    })
-  }),
-)
+function singles(bars: string[][]) {
+  const notes: import('../src/chart').Note[] = []
+  bars.forEach((bar, m) =>
+    bar.forEach((line, i) => {
+      const beat = m * 4 + (4 * i) / bar.length
+      Array.from(line).forEach((ch, lane) => {
+        if (ch === '1' || ch === '2') notes.push({ beat, lane })
+        if (ch === '3') notes.filter((n) => n.lane === lane).at(-1)!.end = beat
+      })
+    }),
+  )
+  return notes
+}
 samples.push({
   id: 'bi',
   title: 'び (Bi)',
@@ -118,7 +121,24 @@ samples.push({
   first: 1,
   bpm: 169,
   source: '3icecream',
-  notes: biNotes,
+  notes: singles(bi),
   events: [],
+})
+// ENDYMION CSP starts in M3 in the supplied chart. The source BPM
+// timestamps include the three empty measures before it.
+const endymion: { measures: string[][]; bpms: [number, number][] } = JSON.parse(
+  readFileSync('scripts/endymion.json', 'utf8'),
+)
+const first = 3
+samples.push({
+  id: 'endymion',
+  title: 'ENDYMION',
+  artist: 'fallen shepherd ft. RabbiTon Strings',
+  level: 'Challenge 19',
+  first,
+  bpm: endymion.bpms[0][1],
+  source: '3icecream',
+  notes: singles(endymion.measures),
+  events: endymion.bpms.slice(1).map(([beat, bpm]) => ({ beat: beat - first * 4, bpm })),
 })
 writeFileSync('src/samples.json', JSON.stringify(samples.sort((a, b) => a.id.localeCompare(b.id))))

@@ -673,3 +673,27 @@ test('an equally paced stream costs more when it turns or repeatedly lands on bo
   assert.ok(run('LDRU') > planted)
   assert.ok(run('LRLR', true) > planted)
 })
+
+test('ENDYMION Challenge 19 matches the supplied combo, freezes and measure numbering', () => {
+  const c = charts.find((c) => c.id === 'endymion')! as Chart
+  assert.equal(c.level, 'Challenge 19')
+  assert.equal(c.first, 3)
+  assert.equal(countRows(c.notes), 925)
+  assert.equal(c.notes.filter((n) => n.end).length, 31)
+  assert.equal(c.notes[0].beat, 2)
+  const bpm = (m: number, b = 0) => {
+    const t = clock(c)
+    return t.at(t.time((m - c.first) * 4 + b)).bpm
+  }
+  assert.deepEqual(
+    [bpm(3), bpm(18), bpm(54), bpm(58), bpm(99, 3), bpm(100), bpm(158, 1.5)],
+    [220, 440, 880, 220, 110, 440, 440],
+  )
+  assert.deepEqual(
+    c.notes.slice(-2).map((n) => [n.lane, n.beat, n.end]),
+    [
+      [0, 621.5, 639],
+      [3, 621.5, 639],
+    ],
+  )
+})
