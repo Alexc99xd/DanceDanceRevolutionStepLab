@@ -11,7 +11,8 @@ import {
   Preferences,
   Timing,
   strategies,
-  defaultThreshold,
+  thresholds,
+  thresholdFor,
   totalBeats,
   snap,
   measure,
@@ -305,10 +306,14 @@ export function Techniques({
   value,
   change,
   local = false,
+  options,
+  adjust,
 }: {
   value?: Preferences
   change: (s: Preferences | undefined) => void
   local?: boolean
+  options?: Options
+  adjust?: (s: Preferences, bpm: number) => void
 }) {
   return (
     <div
@@ -327,7 +332,7 @@ export function Techniques({
       )}
       {strategies.map((s, i) => {
         const on = value != null && technique(value) === s
-        return (
+        const button = (
           <button
             key={s}
             aria-label={s}
@@ -353,6 +358,27 @@ export function Techniques({
             )}
           </button>
         )
+        if (!options || !adjust) return button
+        const bpm = thresholdFor(options, s)
+        return (
+          <div key={s} className={'techOption' + (on ? ' chosen' : '')}>
+            {button}
+            <label>
+              Double step
+              <input
+                type="range"
+                min="80"
+                max="350"
+                step="5"
+                aria-label={s + ' double step threshold'}
+                aria-valuetext={bpm + ' BPM'}
+                value={bpm}
+                onChange={(e) => adjust(s, +e.target.value)}
+              />
+              <strong>{bpm} BPM</strong>
+            </label>
+          </div>
+        )
       })}
     </div>
   )
@@ -372,40 +398,34 @@ export function Settings({
   labels: boolean
   setLabels: (b: boolean) => void
 }) {
-  const [o, set] = useState(opts)
+  const [o, set] = useState<Options>(() => ({
+    ...opts,
+    threshold: undefined,
+    thresholds: Object.fromEntries(strategies.map((s) => [s, thresholdFor(opts, s)])),
+  }))
+  const adjust = (strategy: Preferences, bpm: number) =>
+    set({ ...o, strategy, thresholds: { ...o.thresholds, [strategy]: bpm } })
   const [labelDraft, changeLabels] = useState(labels)
 
   return (
     <Modal title="Footwork settings" close={close}>
       <h3>Preferred techniques</h3>
+      <p>
+        Each slider sets the double step threshold for that technique in eighth notes. Moving it selects
+        the technique.
+      </p>
 
       <Techniques
         value={o.strategy}
+        options={o}
+        adjust={adjust}
         change={(strategy) => set({ ...o, strategy: strategy ?? 'Play as intended' })}
       />
       <div className="setting">
-        <label>
-          Double step threshold · {o.threshold ?? defaultThreshold} BPM
-          <input
-            aria-label="Double step threshold"
-            type="range"
-            min="80"
-            max="350"
-            step="5"
-            value={o.threshold ?? defaultThreshold}
-            onChange={(e) => set({ ...o, threshold: +e.target.value })}
-          />
-        </label>
-        {(o.strategy === 'Least technical' || o.strategy === 'Preserve stamina') && (
-          <p>
-            This playstyle uses your threshold only for scoring and warnings. Moving the slider keeps the
-            same foot choices.
-          </p>
-        )}
-        <ThresholdGuide reverse={reverse} settings threshold={o.threshold} />
-        <button className="bare" onClick={() => set({ ...o, threshold: defaultThreshold })}>
-          Reset to {defaultThreshold} BPM
+        <button className="bare" onClick={() => adjust(o.strategy, thresholds[o.strategy])}>
+          Reset {o.strategy} to {thresholds[o.strategy]} BPM
         </button>
+        <ThresholdGuide reverse={reverse} settings threshold={thresholdFor(o)} />
       </div>
       <div className="setting">
         <label>

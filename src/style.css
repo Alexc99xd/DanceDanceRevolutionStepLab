@@ -2344,3 +2344,41 @@ dialog a {
     row-gap: 5px;
   }
 }
+
+.techOption {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.techOption.chosen {
+  background: #302744;
+  border-color: #9879f1;
+}
+.choices .techOption button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding-bottom: 5px;
+}
+.choices .techOption button:hover {
+  background: #ffffff08;
+}
+.techOption label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 12px 10px;
+  font-size: 12px;
+}
+.techOption input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.techOption label strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}

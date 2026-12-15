@@ -1,7 +1,7 @@
 import { Scoring } from './Scoring'
 import { ChartNoAxesColumn } from 'lucide-react'
 import { decodeGuide, Published, routeKey } from './guides'
-import { turned, turns, Turn } from './chart'
+import { restoreOptions, thresholdFor, turned, turns, Turn } from './chart'
 import { GuideDialog } from './Dialogs'
 import type { Row } from './solver'
 import { NoteDefs } from './Notes'
@@ -91,20 +91,7 @@ function App() {
   )
   const [active, setActive] = useStored('active', () => defaults[0].id)
   const c = charts.find((a) => a.id === active) ?? charts[0]
-  const [preferences, setOpts] = useStored<Options>(
-    'options',
-    () => defaultOptions,
-    (o) => ({
-      ...defaultOptions,
-      ...o,
-      version: 3,
-      threshold:
-        (o.version ?? 0) < 3 && o.threshold === 200
-          ? defaultOptions.threshold
-          : (o.threshold ?? defaultOptions.threshold),
-      strategy: (o.version ?? 0) >= 2 ? technique(o.strategy) : defaultOptions.strategy,
-    }),
-  )
+  const [preferences, setOpts] = useStored<Options>('options', () => defaultOptions, restoreOptions)
   const [reverse, setReverse] = useStored('reverse', () => false)
   const [zoom, setZoom] = useStored('zoom', () => 1.75)
   const [labels, setLabels] = useStored('labels', () => true)
@@ -455,10 +442,23 @@ function App() {
             </select>
           </label>
           <button onClick={() => dialog('seed')}>Share / load seed</button>
-          <small>{c.guide ?? (c.source === 'Seed' ? 'Shared guide' : technique(opts.strategy))}</small>
+          <small>
+            {c.guide ??
+              (c.source === 'Seed'
+                ? 'Shared guide'
+                : technique(c.strategies?.[m - c.first] ?? opts.strategy))}{' '}
+            · Double step {thresholdFor(opts, c.strategies?.[m - c.first])} BPM
+          </small>
           <small>Audio (coming soon)</small>
         </div>
-        {page === 3 && <Scoring rows={rows} measure={m} first={c.first} threshold={opts.threshold} />}
+        {page === 3 && (
+          <Scoring
+            rows={rows}
+            measure={m}
+            first={c.first}
+            threshold={thresholdFor(opts, c.strategies?.[m - c.first])}
+          />
+        )}
         {page === 0 && (
           <div className="practiceDesk">
             <Player {...p} />

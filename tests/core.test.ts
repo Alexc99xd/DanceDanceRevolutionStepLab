@@ -1,5 +1,5 @@
 import { encodeGuide, decodeGuide } from '../src/guides'
-import { turned, turns } from '../src/chart'
+import { thresholdFor, restoreOptions, turned, turns } from '../src/chart'
 import { scoobyLimit, measureScores } from '../src/solver'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -381,9 +381,9 @@ test('scoobie cutoff and balanced shortcuts follow the configured threshold', ()
     assert.ok(run(200).some((r) => r.tags.includes('Scoobie')))
     assert.ok(run(350).some((r) => r.tags.includes('Double step')))
     const c = phrase(s, 160)
-    const alternative = solve(c, { ...defaultOptions, strategy: 'Least technical' })
+    const alternative = solve(c, { ...defaultOptions, strategy: 'Least technical', threshold: 180 })
     assert.equal(
-      solve(c).find((r) => r.tags.includes('Scoobie'))!.effort,
+      solve(c, { ...defaultOptions, threshold: 180 }).find((r) => r.tags.includes('Scoobie'))!.effort,
       alternative.find((r) => r.tags.includes('Double step'))!.effort,
     )
   }
@@ -442,11 +442,12 @@ test('moving doubles cost speed and stamina while turns cost technique', () => {
     [240, 9.5],
   ]) {
     const c = phrase('LDR', bpm)
-    const cross = solve(c)[2]
+    const calibrated = { ...defaultOptions, threshold: 180 }
+    const cross = solve(c, calibrated)[2]
     c.notes[0].foot = 'L'
     c.notes[1].foot = 'R'
     c.notes[2].foot = 'R'
-    const twice = solve(c)[2]
+    const twice = solve(c, calibrated)[2]
     assert.equal(twice.effort, score)
     assert.equal(twice.factors!.Technical, 0)
     assert.ok(twice.factors!.Technical < cross.factors!.Technical)
@@ -497,7 +498,8 @@ test('least technical simplifies moderate turns but alternates when the shortcut
   const choose = (bpm: number) =>
     solve(phrase('LDR', bpm), { ...defaultOptions, strategy: 'Least technical' })
   assert.ok(choose(145).some((r) => r.tags.includes('Double step')))
-  assert.ok(choose(240).some((r) => r.tags.includes('Crossover')))
+  assert.ok(choose(240).some((r) => r.tags.includes('Double step')))
+  assert.ok(choose(320).some((r) => r.tags.includes('Crossover')))
 })
 test('turns and switches scale with speed, changing the turn adds technical load', () => {
   const pinned = (pattern: string, bpm: number) => {
@@ -580,11 +582,11 @@ test('measure averages weight only the previous peak and reset across breaks', (
   )
   assert.equal(measureScores(rows, 3).weighted.Effort, 0)
 })
-test('least technical and stamina routes ignore the slider, but warn on real out-of-range doubles', () => {
-  for (const strategy of ['Least technical', 'Preserve stamina'] as const) {
+test('each technique follows its own slider and warns on real out-of-range doubles', () => {
+  for (const strategy of strategies) {
     const c = phrase('LDRLURLDRLUR', 160)
     const run = (threshold: number) => solve(c, { ...defaultOptions, strategy, threshold })
-    assert.deepEqual(
+    assert.notDeepEqual(
       run(80).map((r) => r.pos),
       run(350).map((r) => r.pos),
     )
@@ -720,4 +722,39 @@ test('dense level 14 and 15 passages gain about one stamina point', () => {
     const gain = measureScores(solve(c), m - c.first).weighted.Stamina - previous
     assert.ok(gain >= 0.7 && gain <= 1.2, id)
   }
+})
+
+test('ENDYMION M145 alternates heel-toe brackets, with the same-foot move costing more', () => {
+  const c = charts.find((c) => c.id === 'endymion')! as Chart
+  const opts = { ...defaultOptions, strategy: 'Preserve stamina' as const, brackets: true }
+  const section = (chart: Chart) => solve(chart, opts).filter((r) => r.beat >= 568 && r.beat < 572)
+  const rows = section(c)
+  assert.deepEqual(
+    rows.map((r) => r.hits.map((h) => h.foot).join('')),
+    ['RR', 'LL', 'RR', 'LL'],
+  )
+  assert.ok(rows.every((r) => r.tags.includes('Bracket')))
+  const forced = section({
+    ...c,
+    notes: c.notes.map((n) => (n.beat >= 568 && n.beat < 572 ? { ...n, foot: 'L' } : n)),
+  })
+  assert.ok(forced.at(-1)!.factors!.Stamina > rows.at(-1)!.factors!.Stamina)
+})
+test('threshold defaults migrate and survive seed import with per-measure strategy changes', () => {
+  const old = restoreOptions({ ...defaultOptions, version: 3, threshold: 180 })
+  assert.deepEqual(
+    strategies.map((s) => thresholdFor(old, s)),
+    [100, 180, 300, 200],
+  )
+  const opts = restoreOptions({ ...old, version: 3, thresholds: undefined, threshold: 135 })
+  assert.equal(thresholdFor(opts), 135)
+  opts.thresholds = { ...opts.thresholds, Balanced: 240 }
+  const c = phrase('LD', 180)
+  c.notes.forEach((n) => (n.foot = 'L'))
+  c.strategies = { 0: 'Balanced' }
+  const rows = solve(c, opts)
+  assert.ok(!rows[1].issue)
+  const seed = decodeGuide(encodeGuide(c, opts, rows))
+  assert.equal(thresholdFor(seed.settings!, 'Balanced'), 240)
+  assert.equal(thresholdFor(seed.settings!), 135)
 })

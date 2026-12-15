@@ -72,8 +72,8 @@ export function Scoring({
             </p>
             <p>
               Below the threshold, doubles score 5 × ratio raised to 1.48. Above it, multiply the excess
-              ratio by 180. Each of the first 40 units adds 0.08 to 5, then each unit adds 0.065. Least
-              technical and Preserve stamina use your setting for scoring and warnings only.
+              ratio by 180. Each of the first 40 units adds 0.08 to 5, then each unit adds 0.065. Each
+              technique uses its own slider for foot choices, scores and warnings.
             </p>
           </details>
         </section>
@@ -139,7 +139,8 @@ export function Scoring({
             Two beats of rest clear it. A freeze reduces work by 45%, or just 10% when the free foot
             double steps between panels. Repeated jumps add the listed bonus plus up to 1.2 as the gap
             drops from 300 to 150 ms. Quick transitions between steps and jumps add up to 0.35 more work
-            as the gap falls from 350 to 150 ms.
+            as the gap falls from 350 to 150 ms. Changing bracket corners with the same foot adds work.
+            Alternating feet between corners outside a freeze reduces the new work by 40%.
           </p>
           <p>
             Each step adds 0.12 for each speed point above 2 and 0.09 for each movement point above 2,

@@ -43,15 +43,37 @@ export type Options = {
   brackets: boolean
   version?: number
   ghosts?: boolean
-  threshold?: number
+  threshold?: number // Legacy shared setting in older seeds
+  thresholds?: Partial<Record<Strategy, number>>
   fun?: boolean
 }
 export const defaultThreshold = 180
+export const thresholds: Record<Strategy, number> = {
+  'Play as intended': 100,
+  Balanced: defaultThreshold,
+  'Least technical': 300,
+  'Preserve stamina': 200,
+}
+export function thresholdFor(o: Options, strategy: Strategy = o.strategy) {
+  const mode = technique(strategy)
+  return o.thresholds?.[mode] ?? o.threshold ?? thresholds[mode]
+}
+export function restoreOptions(o: Options): Options {
+  const strategy = (o.version ?? 0) >= 2 ? technique(o.strategy) : defaultOptions.strategy
+  const custom = o.threshold && o.threshold !== 180 && !((o.version ?? 0) < 3 && o.threshold === 200)
+  return {
+    ...defaultOptions,
+    ...o,
+    strategy,
+    version: 4,
+    threshold: undefined,
+    thresholds: o.thresholds ?? (custom ? { [strategy]: o.threshold } : {}),
+  }
+}
 export const defaultOptions: Options = {
   strategy: 'Play as intended',
   brackets: false,
-  version: 3,
-  threshold: defaultThreshold,
+  version: 4,
 }
 export const dirs = ['Left', 'Down', 'Up', 'Right', 'Shock']
 export const feet = { L: '#45edf0', R: '#ff68b0' }

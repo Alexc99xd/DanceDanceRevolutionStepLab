@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, memo } from 'react'
 import {
   Chart,
   Options,
-  defaultThreshold,
+  thresholdFor,
   technique,
   feet,
   formatTime,
@@ -343,7 +343,8 @@ const Comparisons = memo(function Comparisons({
   const section = rows.filter(at)
   const travel = (i: number) => section.reduce((sum, r) => sum + r.travel[i], 0).toFixed(1)
   const { weighted, blend } = measureScores(rows, m)
-  const outside = section.find((r) => overLimit(r, opts.threshold))
+  const limit = thresholdFor(opts, selected)
+  const outside = section.find((r) => overLimit(r, limit))
   const fastest =
     outside ??
     section
@@ -354,9 +355,7 @@ const Comparisons = memo(function Comparisons({
           r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
       )
       .sort((a, b) => b.rate! - a.rate!)[0]
-  const threshold = fastest?.scoobyRun
-    ? scoobyLimit(opts.threshold)
-    : (opts.threshold ?? defaultThreshold)
+  const threshold = fastest?.scoobyRun ? scoobyLimit(limit) : limit
   const maxRate = fastest?.rate ?? 0
   const score = pace(30 / maxRate, threshold)
   // The planner times scored notes before inserting optional ghost steps.

@@ -8,6 +8,7 @@ import {
   sorted,
   defaultOptions,
   defaultThreshold,
+  thresholdFor,
   technique,
   snap,
 } from './chart'
@@ -105,13 +106,8 @@ function transition(
   const simple = mode === 'Least technical'
   const save = mode === 'Preserve stamina'
   const intended = mode === 'Play as intended'
-  // Physical costs for these modes are independent of the warning slider.
-  const independent = simple || save
-  const threshold = independent
-    ? defaultThreshold
-    : scoobyRun
-      ? scoobyLimit(opts.threshold)
-      : (opts.threshold ?? defaultThreshold)
+  const limit = thresholdFor(opts)
+  const threshold = scoobyRun ? scoobyLimit(limit) : limit
   const tempo = pace(dt, threshold)
   const spin = hits[0].spin
   const holds = prev.holds.filter((h) => (h.release ?? h.end!) > beat)
@@ -183,6 +179,18 @@ function transition(
         cost += 500
       } else {
         cost += save ? 0.48 : simple ? 7 : 5
+        // A side bracket is easiest on the matching foot. Shuttling one
+        // heel between opposite corners costs more than alternating feet.
+        if (save) {
+          if (target.includes(i === 0 ? 3 : 0)) cost += 5
+          if (
+            !fresh &&
+            prev.row.tags.includes('Bracket') &&
+            prev.last === i &&
+            target.some((l) => !prev.row.pos[i].includes(l))
+          )
+            cost += 4 * rush
+        }
         tags.push('Bracket')
       }
     }
@@ -224,16 +232,12 @@ function transition(
         // between panels in one short interval is substantially harder.
         // In a connected run, follow the alternating line even when the
         // player has time to shortcut a turn. Allow a fresh start after a rest.
-        const connected = !holds.length && (dt <= 0.3 || (beat - prev.row.beat <= 0.5 && dt <= 0.55))
-        cost += holds.length
-          ? 0.2
-          : independent
-            ? 0.1 + (simple ? 1.25 : 5.5) * (tempo.rate / defaultThreshold) ** (simple ? 6 : 3)
-            : tempo.fast
-              ? 22 + 4 * (rush - 1)
-              : intended && connected
-                ? 9
-                : 0.1 + 4.6 * rush ** 3
+        const recovery = dt >= 0.28 && beat - prev.row.beat > 0.5
+        if (holds.length) cost += 0.2
+        else if (tempo.fast) cost += 22 + 4 * (rush - 1)
+        else if (simple || save) cost += 0.1 + (simple ? 1.25 * rush ** 6 : 5.5 * rush ** 3)
+        else if (intended && recovery) cost += 0.1 + 0.8 * rush ** 3
+        else cost += 0.1 + 4.6 * rush ** 3
       }
     } else if (samePanel) {
       tags.push('Foot switch')
@@ -501,6 +505,7 @@ export const staminaWeights = {
   Jump: 1.35,
   'Repeated jump': 0.35,
   'Moving double': 0.85,
+  'Same-foot bracket shift': 1.1,
   'Step-jump': 0.75,
   Jack: 0.65,
   Shock: 1.35,
@@ -551,7 +556,7 @@ function candle(rows: Row[], i: number) {
   )
 }
 
-function assess(rows: Row[], threshold = defaultThreshold) {
+function assess(rows: Row[], c: Chart, opts: Options) {
   let last = [-1, -1],
     fatigue = 0,
     sustainedWork = 0,
@@ -631,6 +636,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
       (sum, [label, weight]) => sum + (tag(label) ? weight : 0),
       0,
     )
+    const threshold = thresholdFor(opts, c.strategies?.[Math.floor(row.beat / 4)])
     const limit = row.scoobyRun ? scoobyLimit(threshold) : threshold
     const rating = pace(row.rate ? 30 / row.rate : dt, limit)
     // Fast jacks need repeated lifts even with zero horizontal travel.
@@ -682,9 +688,17 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     const rebound = stepJump ? clamp((0.35 - dt) / 0.2, 0, 1) : 0
     // Integrate recent work across measure boundaries. A tap after a jump
     // requires a landing and immediate push-off, even on the same panel.
+    const priorBracket = prev?.tags.includes('Bracket') && !rest ? prev.hits : undefined
+    const changingCorner =
+      tag('Bracket') &&
+      row.hits.length === 2 &&
+      priorBracket?.length === 2 &&
+      row.hits.some((h) => !priorBracket.some((p) => p.lane === h.lane))
+    const shift = changingCorner && row.hits[0].foot === priorBracket[0].foot
     const work =
       0.12 * Math.max(0, speed - 2) +
       0.09 * Math.max(0, movement - 2) +
+      staminaWeights['Same-foot bracket shift'] * Number(shift) +
       staminaWeights.Candle * +tag('Candle') +
       staminaWeights['Moving double'] * +moving +
       staminaWeights.Jack * +jack +
@@ -698,7 +712,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     const holding = heldUntil > row.beat
     for (const hit of row.hits) heldUntil = Math.max(heldUntil, hit.end ?? -Infinity)
     // A freeze lets one leg rest, but the free leg may still be shuttling.
-    const relief = holding ? (moving ? 0.9 : 0.55) : 1
+    const relief = holding ? (moving ? 0.9 : 0.55) : changingCorner && !shift ? 0.6 : 1
     const exertion = work * relief
     // Count excess taps over a relaxed pace. The decaying window bounds
     // slow streams while giving long, fast drills credit even at zero travel.
@@ -891,7 +905,7 @@ export function solve(c: Chart, opts = defaultOptions) {
     })
   }
   const result = opts.ghosts ? withGhosts(rows, timer) : rows
-  assess(result, opts.threshold)
+  assess(result, c, opts)
   return result
 }
 

@@ -4,6 +4,7 @@ import {
   Note,
   sorted,
   defaultThreshold,
+  thresholdFor,
   strategies,
   turns,
   defaultOptions,
@@ -98,12 +99,20 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
   valid(
     o &&
       (o.strategy === 'Double step' || strategies.includes(o.strategy)) &&
-      num(o.threshold ?? defaultThreshold, 80, 350),
+      num(o.threshold ?? defaultThreshold, 80, 350) &&
+      (o.thresholds === undefined ||
+        (o.thresholds &&
+          typeof o.thresholds === 'object' &&
+          !Array.isArray(o.thresholds) &&
+          Object.keys(o.thresholds).every(
+            (k) => strategies.some((s) => s === k) && num(o.thresholds[k], 80, 350),
+          ))),
   )
   const settings = {
     ...defaultOptions,
     strategy: technique(o.strategy),
-    threshold: o.threshold ?? defaultThreshold,
+    threshold: o.threshold ?? ((o.version ?? 0) < 4 ? defaultThreshold : undefined),
+    thresholds: o.thresholds,
     fun: !!o.fun,
     ghosts: !!o.ghosts,
     brackets: !!o.brackets,
@@ -143,6 +152,6 @@ export function routeKey(c: Chart, o: Options) {
     o.brackets,
     !!o.fun,
     !!o.ghosts,
-    o.threshold ?? defaultThreshold,
+    strategies.map((s) => thresholdFor(o, s)),
   ])
 }

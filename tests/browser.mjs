@@ -179,16 +179,25 @@ try {
   await go('Undo')
   await go('Replay')
   await go('Footwork settings')
-  assert.equal(await page.getByLabel('Double step threshold', { exact: true }).inputValue(), '180')
+  const limits = () =>
+    page.locator('.techOption input').evaluateAll((nodes) => nodes.map((n) => n.value))
+  assert.deepEqual(await limits(), ['100', '180', '300', '200'])
   assert.deepEqual(
     await page
       .locator('.choices button')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
     ['Play as intended', 'Balanced', 'Least technical', 'Preserve stamina'],
   )
-  await page.locator('dialog .thresholdGuide svg').getByText('333 ms').waitFor({ state: 'attached' })
+  await page.locator('dialog .thresholdGuide svg').getByText('600 ms').waitFor({ state: 'attached' })
+  await page.getByLabel('Least technical double step threshold').press('ArrowLeft')
+  await page.getByLabel('Balanced double step threshold').press('ArrowRight')
+  assert.deepEqual(await limits(), ['100', '185', '295', '200'])
+  await go('Reset Balanced to 180 BPM')
   await page.getByText('Allow brackets').click()
   await page.locator('.choices button').last().click()
+  await go('Apply footwork')
+  await go('Footwork settings')
+  assert.deepEqual(await limits(), ['100', '180', '295', '200'])
   await go('Apply footwork')
   if (fs.existsSync(base)) {
     await go('Import chart')
