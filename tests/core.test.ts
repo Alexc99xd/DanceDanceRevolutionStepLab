@@ -645,3 +645,31 @@ test('fast repeated jumps add stamina even when both feet land in place', () => 
   assert.ok(fast[23].factors!.Stamina > fast[3].factors!.Stamina)
   assert.ok(fast[23].factors!.Stamina > 8 && jumps(100)[23].factors!.Stamina < 5)
 })
+
+test('3y3s retains the cost of the stream through jump transitions before the rest', () => {
+  const c = charts.find((c) => c.id === '5658')! as Chart
+  const rows = solve(c)
+  const score = (m: number) => measureScores(rows, m - c.first).weighted.Stamina
+  for (let m = 40; m <= 48; m++) assert.ok(score(m) >= 9, '3y3s M' + m)
+  for (let m = 49; m <= 52; m++) assert.ok(score(m) >= 8.5, '3y3s M' + m)
+  assert.equal(score(53), 0)
+})
+test('Gekkou Ranbu carries bursts through short gaps and the ending stays demanding', () => {
+  const c = charts.find((c) => c.id === 'ranbu')! as Chart
+  const rows = solve(c)
+  const score = (m: number) => measureScores(rows, m - c.first).weighted.Stamina
+  assert.ok(score(74) >= 7 && score(74) > score(66))
+  for (let m = 80; m <= 85; m++) assert.ok(score(m) >= 8 && score(m) < 9.6, 'Ranbu M' + m)
+})
+test('an equally paced stream costs more when it turns or repeatedly lands on both feet', () => {
+  const run = (s: string, jumps = false) => {
+    const c = phrase(s.repeat(8), 310)
+    c.notes.forEach((n, i) => (n.foot = i % 2 ? 'R' : 'L'))
+    if (jumps) for (let i = 4; i < 32; i += 6) c.notes.push({ beat: i / 2, lane: 3, foot: 'R' })
+    c.notes.sort((a, b) => a.beat - b.beat)
+    return solve(c).at(-1)!.factors!.Stamina
+  }
+  const planted = run('LRLR')
+  assert.ok(run('LDRU') > planted)
+  assert.ok(run('LRLR', true) > planted)
+})

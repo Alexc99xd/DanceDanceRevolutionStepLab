@@ -556,6 +556,8 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     fatigue = 0,
     sustainedWork = 0,
     stream = 0,
+    streamWork = 0,
+    previousGap = Infinity,
     recentTravel = 0,
     prev: Row | undefined
   let lastScored = -Infinity
@@ -573,6 +575,8 @@ function assess(rows: Row[], threshold = defaultThreshold) {
       fatigue = 0
       twist = 0
       stream = 0
+      streamWork = 0
+      previousGap = Infinity
       recentTravel = 0
       sustainedWork = 0
       last = [-1, -1]
@@ -638,7 +642,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     // Only a change in footing builds new twist or travel demand.
     const planted = travel === 0 && tilt === 0
     twist = twist * Math.exp(-dt / 0.56) + (planted ? 0 : side * (1 + tilt))
-    const landing = jump || row.shock
+    const landing = jump || !!row.shock
     const path = landing ? Math.max(...row.travel) : travel
     const compact = !turn && !landing && path < 1 && Math.abs(row.turn) <= 45 && tilt <= 0.25
     const stride = path * (compact ? 0.55 : 1)
@@ -671,6 +675,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
               (turn ? 0.12 * movement : 0)) *
               speedScale,
           )
+    const rebound = stepJump ? clamp((0.35 - dt) / 0.2, 0, 1) : 0
     // Integrate recent work across measure boundaries. A tap after a jump
     // requires a landing and immediate push-off, even on the same panel.
     const work =
@@ -684,6 +689,7 @@ function assess(rows: Row[], threshold = defaultThreshold) {
         ? staminaWeights['Repeated jump'] + 1.2 * fastJump
         : 0) +
       staminaWeights['Step-jump'] * +stepJump +
+      0.35 * rebound +
       staminaWeights.Shock * +tag('Shock')
     const holding = heldUntil > row.beat
     for (const hit of row.hits) heldUntil = Math.max(heldUntil, hit.end ?? -Infinity)
@@ -693,13 +699,27 @@ function assess(rows: Row[], threshold = defaultThreshold) {
     // Count excess taps over a relaxed pace. The decaying window bounds
     // slow streams while giving long, fast drills credit even at zero travel.
     stream = stream * Math.exp(-dt / 5) + (rest ? 0 : relief * Math.max(0, 1 - 3.5 * dt))
+    // A cadence-only floor would lose the extra cost of turning and
+    // landing whenever it overtakes the short burst score.
+    const sprint = clamp((cadence - 9) / 4, 0, 1)
+    const restart = !rest && previousGap < 0.5 && previousGap >= 1.5 * dt
+    previousGap = rest ? Infinity : dt
+    streamWork =
+      streamWork * Math.exp(-dt / 2.5) +
+      relief *
+        (0.023 * Math.max(0, movement - 2) +
+          0.2 * Number(landing) +
+          0.18 * rebound +
+          sprint * (restart ? 0.16 : 0.035))
     fatigue = fatigue * Math.exp(-dt / 0.94) + exertion
     // Duration adds a bounded bonus proportional to recent work. A steady
     // moderate stream plateaus well below a dense, high-impact sequence.
     sustainedWork = sustainedWork * Math.exp(-dt / 4) + Math.max(0, exertion - 0.25)
     const burst = 0.395 * fatigue + 0.1 * Math.max(0, speed - 2)
     const bonus = Math.min(1.5, burst * 0.25, sustainedWork * 0.06)
-    const stamina = rounded(Math.max(0.21 * stream, burst + bonus + 0.65 * Math.max(0, burst - 5)))
+    const rhythm = 0.21 * stream
+    const streamScore = rhythm + Math.min(streamWork, 2.5, Math.max(0, 10 - rhythm) * 0.5)
+    const stamina = rounded(Math.max(streamScore, burst + bonus + 0.65 * Math.max(0, burst - 5)))
     row.factors = { Speed: speed, Movement: movement, Technical: technical, Stamina: stamina }
     const base = 1 + 0.51 * speed + 0.21 * movement + 0.14 * technical + 0.19 * stamina + technique
     // The technique curve rates an isolated pair. Extended bursts can

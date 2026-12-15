@@ -138,7 +138,8 @@ export function Scoring({
             Easy alternating steps contribute little. Harder runs build fatigue over successive measures.
             Two beats of rest clear it. A freeze reduces work by 45%, or just 10% when the free foot
             double steps between panels. Repeated jumps add the listed bonus plus up to 1.2 as the gap
-            drops from 300 to 150 ms.
+            drops from 300 to 150 ms. Quick transitions between steps and jumps add up to 0.35 more work
+            as the gap falls from 350 to 150 ms.
           </p>
           <p>
             Each step adds 0.12 for each speed point above 2 and 0.09 for each movement point above 2,
@@ -159,6 +160,18 @@ export function Scoring({
               first adds 0.21 × max(0, 1 − 3.5 × gap in seconds) to the stream score, with the same
               freeze discount. Only 37% remains after 5 seconds. This lets long drills build stamina even
               with no travel, while slower streams level off sooner.
+            </p>
+            <p>
+              Turns, quick landings and restarts add to the stream score. This extra work decays to 37%
+              in 2.5 seconds. It adds up to 2.5 points or half the remaining distance to 10, whichever is
+              smaller.
+            </p>
+            <p>
+              Each movement point above 2 adds 0.023, each jump or shock adds 0.20 and a step-jump
+              transition adds up to 0.18 over the same 350–150 ms range. From 9 to 13 steps per second,
+              the speed bonus rises from zero to 0.035 per step. It rises to 0.16 instead when the
+              previous interval was at least 1.5 times as long and under half a second. Freeze discounts
+              apply here too.
             </p>
             <p>
               Short fatigue includes all work. Longer fatigue counts only the part above 0.25 per step.
