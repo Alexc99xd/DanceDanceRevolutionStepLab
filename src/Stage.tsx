@@ -161,13 +161,47 @@ const Platform = memo(function Platform() {
                 <path d="M12 80V14L20 6H80L88 14V80" stroke={ink} fill="none" strokeWidth="1.6" />
               </g>
             )}
-            {screws.map(([x, y], k) => (
-              <g key={k} transform={'translate(' + x + ' ' + y + ')'}>
-                <circle r="2.75" fill="#252c43" stroke="#b6bdd3" strokeWidth=".7" />
-                <circle r="1.6" fill="#737b93" />
-                <path d="M-1 0H1 M0-1V1" stroke="#21283f" strokeWidth=".6" />
-              </g>
-            ))}
+            {lane < 0 && (
+              <svg x="1.5" y="1.5" width="97" height="97" viewBox="157 157 686 686">
+                <rect
+                  x="157"
+                  y="157"
+                  width="686"
+                  height="686"
+                  fill="#adadad"
+                  stroke="white"
+                  strokeWidth="3"
+                />
+                {[
+                  [204, 204],
+                  [796, 204],
+                  [204, 796],
+                  [796, 796],
+                  [204, 270],
+                  [730, 204],
+                  [270, 796],
+                  [796, 730],
+                ].map(([x, y], i) => (
+                  <circle
+                    key={i}
+                    cx={x}
+                    cy={y}
+                    r={i < 4 ? 14 : 7}
+                    fill="#090909"
+                    stroke="white"
+                    strokeWidth="1.5"
+                  />
+                ))}
+              </svg>
+            )}
+            {lane >= 0 &&
+              screws.map(([x, y], k) => (
+                <g key={k} transform={'translate(' + x + ' ' + y + ')'}>
+                  <circle r="2.75" fill="#252c43" stroke="#b6bdd3" strokeWidth=".7" />
+                  <circle r="1.6" fill="#737b93" />
+                  <path d="M-1 0H1 M0-1V1" stroke="#21283f" strokeWidth=".6" />
+                </g>
+              ))}
           </g>
         )
       })}
@@ -376,9 +410,13 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
       >
         <use href="#receptor" transform="scale(.67)" />
       </g>
-      <path d="M94 173H306" fill="none" stroke="#10112b" strokeWidth="18" />
-      <path d="M94 173H306" fill="none" stroke="#262633" strokeWidth="11" />
-      <path d="M94 170H306" fill="none" stroke="#797988" strokeWidth="3" />
+      {/* Use only the padded horizontal grip from the cabinet photograph. */}
+      <svg x="90" y="160" width="220" height="28" viewBox="301 416 196 41" preserveAspectRatio="none">
+        <clipPath id="grip">
+          <path d="M302 451Q317 418 402 417Q474 416 495 442L483 456Q410 446 306 462Z" />
+        </clipPath>
+        <image href="./cabinet.png" width="1280" height="1024" clipPath="url(#grip)" />
+      </svg>
       {limbs.map(({ arm, f, s, ox, oy }) => (
         <g key={f}>
           <path d={arm} fill="none" stroke="#1b1b38" strokeWidth="20" />
@@ -422,6 +460,7 @@ export function Stage({
   const showCue = cue && time - rows[i].time < 0.35
   return (
     <section className="scene">
+      <img className="cabinet" src="./cabinet.png" alt="" />
       {fun ? (
         <div className="viewselect">No bar · Pad view</div>
       ) : (

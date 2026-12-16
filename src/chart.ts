@@ -46,6 +46,8 @@ export type Options = {
   ghosts?: boolean
   threshold?: number // Legacy shared setting in older seeds
   thresholds?: Partial<Record<Strategy, number>>
+  // A missing entry links the Scoobie slider to the double step slider.
+  scoobies?: Partial<Record<Strategy, number>>
   fun?: boolean
 }
 export const defaultThreshold = 180
@@ -58,6 +60,11 @@ export const thresholds: Record<Strategy, number> = {
 export function thresholdFor(o: Options, strategy: Strategy = o.strategy) {
   const mode = technique(strategy)
   return o.thresholds?.[mode] ?? o.threshold ?? thresholds[mode]
+}
+export function scoobieFor(o: Options, strategy: Strategy = o.strategy) {
+  const mode = technique(strategy)
+  const floor = thresholdFor(o, mode)
+  return Math.max(floor, o.scoobies?.[mode] ?? floor)
 }
 export function restoreOptions(o: Options): Options {
   const strategy = (o.version ?? 0) >= 2 ? technique(o.strategy) : defaultOptions.strategy

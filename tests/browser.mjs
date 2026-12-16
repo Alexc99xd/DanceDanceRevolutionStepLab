@@ -181,7 +181,9 @@ try {
   await go('Replay')
   await go('Footwork settings')
   const limits = () =>
-    page.locator('.techOption input').evaluateAll((nodes) => nodes.map((n) => n.value))
+    page
+      .locator('.techOption input[aria-label$="double step threshold"]')
+      .evaluateAll((nodes) => nodes.map((n) => n.value))
   assert.deepEqual(await limits(), ['100', '180', '300', '200'])
   assert.deepEqual(
     await page
@@ -194,6 +196,17 @@ try {
   await page.getByLabel('Least technical double step threshold').press('ArrowLeft')
   await page.getByLabel('Balanced double step threshold').press('ArrowRight')
   assert.deepEqual(await limits(), ['100', '185', '295', '200'])
+  const scoobie = page.getByLabel('Balanced Scoobie threshold')
+  const linked = page.getByLabel('Balanced lock Scoobie to double step')
+  assert.ok(await scoobie.isDisabled())
+  assert.equal(await scoobie.inputValue(), '185')
+  await linked.uncheck()
+  await scoobie.press('ArrowLeft')
+  assert.equal(await scoobie.inputValue(), '185')
+  await scoobie.press('ArrowRight')
+  await page.getByText('At 190 BPM, would you double step or do the Scoobie?').waitFor()
+  await linked.check()
+  assert.equal(await scoobie.inputValue(), '185')
   await go('Reset Balanced to 180 BPM')
   await page.getByText('Allow brackets').click()
   await page.locator('.choices button').last().click()

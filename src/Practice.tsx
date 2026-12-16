@@ -5,6 +5,7 @@ import {
   Chart,
   Options,
   thresholdFor,
+  scoobieFor,
   technique,
   feet,
   formatTime,
@@ -14,7 +15,7 @@ import {
   clock,
   dirs,
 } from './chart'
-import { Row, current, measureScores, overLimit, scoobyLimit, pace } from './solver'
+import { Row, current, measureScores, overLimit, pace } from './solver'
 import { Stage, Highway } from './Stage'
 import {
   ArrowUp,
@@ -347,7 +348,8 @@ const Comparisons = memo(function Comparisons({
   const travel = (i: number) => section.reduce((sum, r) => sum + r.travel[i], 0).toFixed(1)
   const { weighted, blend } = measureScores(rows, m)
   const limit = thresholdFor(opts, selected)
-  const outside = section.find((r) => overLimit(r, limit))
+  const scoobie = scoobieFor(opts, selected)
+  const outside = section.find((r) => overLimit(r, limit, scoobie))
   const fastest =
     outside ??
     section
@@ -358,7 +360,7 @@ const Comparisons = memo(function Comparisons({
           r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
       )
       .sort((a, b) => b.rate! - a.rate!)[0]
-  const threshold = fastest?.scoobyRun ? scoobyLimit(limit) : limit
+  const threshold = fastest?.scoobyRun ? scoobie : limit
   const maxRate = fastest?.rate ?? 0
   const score = pace(30 / maxRate, threshold)
   // The planner times scored notes before inserting optional ghost steps.

@@ -1,7 +1,7 @@
 import { parseSM } from '../src/simfile'
 import { encodeGuide, decodeGuide } from '../src/guides'
-import { thresholdFor, restoreOptions, turned, turns } from '../src/chart'
-import { scoobyLimit, measureScores } from '../src/solver'
+import { scoobieFor, thresholdFor, restoreOptions, turned, turns } from '../src/chart'
+import { measureScores } from '../src/solver'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -372,17 +372,20 @@ test('seeds round trip custom charts, settings, pins, turn, shocks and freezes',
 })
 test('scoobie cutoff and balanced shortcuts follow the configured threshold', () => {
   assert.equal(defaultOptions.strategy, 'Play as intended')
-  const pair = pace(30 / 160, scoobyLimit())
+  const pair = pace(30 / 180, scoobieFor({ ...defaultOptions, strategy: 'Balanced' }))
   assert.equal(pair.double, pair.cross)
-  const fast = pace(30 / 180, scoobyLimit())
+  const fast = pace(30 / 200, scoobieFor({ ...defaultOptions, strategy: 'Balanced' }))
   assert.ok(fast.double > fast.cross)
   for (const s of ['LDRLUR', 'RDLRUL']) {
     const run = (threshold: number) =>
       solve(phrase(s, 180), { ...defaultOptions, strategy: 'Balanced', threshold })
-    assert.ok(run(200).some((r) => r.tags.includes('Scoobie')))
+    assert.ok(run(180).some((r) => r.tags.includes('Scoobie')))
     assert.ok(run(350).some((r) => r.tags.includes('Double step')))
-    const c = phrase(s, 160)
-    const alternative = solve(c, { ...defaultOptions, strategy: 'Least technical', threshold: 180 })
+    const c = phrase(s, 180)
+    const alternative = solve(
+      { ...c, notes: c.notes.map((n, i) => ({ ...n, foot: 'LRRLRL'[i] as 'L' | 'R' })) },
+      { ...defaultOptions, strategy: 'Least technical', threshold: 180 },
+    )
     assert.equal(
       solve(c, { ...defaultOptions, threshold: 180 }).find((r) => r.tags.includes('Scoobie'))!.effort,
       alternative.find((r) => r.tags.includes('Double step'))!.effort,
@@ -804,5 +807,24 @@ test('Mines clear only their own lane and survive turns and seeds', () => {
       assert.ok(!poses.some((p) => p.lanes.includes(m.lane)))
     }
     assert.deepEqual(decodeGuide(encodeGuide(t, defaultOptions, rows)).mines, t.mines)
+  }
+})
+
+test('Scoobie sliders only affect recognized runs and round-trip in seeds', () => {
+  const c = phrase('LDRLUR', 200)
+  for (const strategy of strategies) {
+    const linked = { ...defaultOptions, strategy, threshold: 180 }
+    const unlocked = { ...linked, scoobies: { [strategy]: 230 } }
+    assert.equal(scoobieFor(linked), 180)
+    assert.equal(scoobieFor({ ...unlocked, threshold: 240 }), 240)
+    assert.ok(solve(c, linked).some((r) => r.tags.includes('Scoobie')))
+    const rows = solve(c, unlocked)
+    assert.ok(rows.some((r) => r.tags.includes('Double step')))
+    assert.ok(!rows.some((r) => r.issue?.includes('outside')))
+    const seed = decodeGuide(encodeGuide(c, unlocked, rows))
+    assert.equal(scoobieFor(seed.settings!), 230)
+    assert.equal(thresholdFor(seed.settings!), 180)
+    const regular = phrase('LDUR', 200)
+    assert.deepEqual(solve(regular, linked), solve(regular, unlocked))
   }
 })

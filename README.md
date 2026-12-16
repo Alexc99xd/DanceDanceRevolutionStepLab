@@ -23,7 +23,7 @@ Use Node.js 22 and npm. On Windows, double-click **Start StepLab.cmd**. It insta
 - **Least technical** favors simpler turns and fewer switches while avoiding costly fast double steps. Existing Double step preferences map here.
 - **Preserve stamina** favors short travel, fewer jumps and less twisting. With **Allow brackets** enabled, it can press two adjacent panels simultaneously using the heel and toe of one foot. Bracketing can trade accuracy for energy savings.
 
-Each technique has a saved **Double step threshold** for eighth-note pairs. Play as intended starts at 100 BPM, Balanced at 180, Least technical at 300 and Preserve stamina at 200. Adjusting a slider selects that technique. The chart editor uses each technique’s value for its measure overrides. With Balanced at 180 BPM, the pair is 167 ms apart. At that speed, moving doubles and crossovers tie at 5/10. Moving doubles rise to 8.2 at 220 and 9.5 at 240 BPM. A full beat gives the foot twice the time. Scoobies break even at 160 BPM and scale with the slider. The diagrams follow your scroll direction.
+Each technique has a saved **Double step threshold** for eighth-note pairs. Play as intended starts at 100 BPM, Balanced at 180, Least technical at 300 and Preserve stamina at 200. Adjusting a slider selects that technique. The chart editor uses each technique’s value for its measure overrides. With Balanced at 180 BPM, the pair is 167 ms apart. At that speed, moving doubles and crossovers tie at 5/10. Moving doubles rise to 8.2 at 220 and 9.5 at 240 BPM. A full beat gives the foot twice the time. **Scoobie** is linked to Double step by default. Uncheck the lock for that playstyle to set a higher BPM. Raising Double step also raises the minimum Scoobie value. Below the Scoobie threshold the planner favors a double step through a side, vertical, opposite side and return pattern. Above it, alternating becomes easier. Holds and foot locks can constrain the route. The diagrams follow your scroll direction.
 
 The **Scoring** tab shows the formulas, technique weights and a live breakdown for the selected measure. On desktop, the four ratings sit beside the measure strips. Expand **Double step timing** to see the interval diagram. Practice blends two-thirds of each current peak with one-third of the preceding measure’s raw peak. Empty measures score zero. A two-beat gap resets the blend. Review cards keep their range peaks. Each slider affects routing, scoring and warnings. With brackets enabled, Preserve stamina favors alternating feet when adjacent pairs shift sides.
 
@@ -41,7 +41,7 @@ Use **Share / load seed** to copy or download an SL1 text seed. It includes char
 Nobore can import a seed for review, give it a short descriptive name, and add an entry to the array in `community.json`. Use a unique lowercase ID beginning with `community-`. Replace the example seed with the complete copied text.
 
 ```json
-[{"id":"community-spin-01","name":"No-bar spins","seed":"SL1.…"}]
+[{ "id": "community-spin-01", "name": "No-bar spins", "seed": "SL1.…" }]
 ```
 
 Run `npm run build` to validate and generate the guides. Preview the built site with `npx vite preview`, then publish via main. Publication depends on repository write access. Restrict main to Nobore for sole approval. The public site has no guide write endpoint.

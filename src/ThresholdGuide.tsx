@@ -1,6 +1,5 @@
 import { NoteMark } from './Notes'
 import { type Note, defaultThreshold } from './chart'
-import { scoobyLimit } from './solver'
 
 type Pair = { first: Note; second: Note; rate: number }
 
@@ -24,42 +23,50 @@ export function ThresholdGuide({
   const scale = 80 / Math.max(limit, gap)
   const left = { lane: 0, beat: 0 }
   const down = { lane: 1, beat: 0.5 }
-  const lines = settings
+  const example = settings && scooby
+  const run = [left, down, { lane: 3, beat: 1 }, { lane: 0, beat: 1.5 }]
+  const lines = example
     ? [
-        { label: 'Crossover', notes: [left, down, { lane: 3, beat: 1 }], route: 'LRL', ms: limit },
-        { label: 'Double step', notes: [left, down, { lane: 3, beat: 1 }], route: 'LLR', ms: limit },
-        { label: 'Full beat', notes: [left, { lane: 1, beat: 1 }], route: 'LL', ms: gap },
+        { label: 'Scoobie', notes: run, route: 'LRLR', ms: limit },
+        { label: 'Double step', notes: run, route: 'LRRL', ms: limit },
       ]
-    : [
-        { label: 'Threshold', notes: [left, down], route: '', ms: limit },
-        {
-          label: pair ? 'Step pair' : 'Full beat',
-          notes: [pair?.first ?? left, pair?.second ?? { lane: 1, beat: 1 }],
-          route: '',
-          ms: gap,
-        },
-      ]
+    : settings
+      ? [
+          { label: 'Crossover', notes: [left, down, { lane: 3, beat: 1 }], route: 'LRL', ms: limit },
+          { label: 'Double step', notes: [left, down, { lane: 3, beat: 1 }], route: 'LLR', ms: limit },
+          { label: 'Full beat', notes: [left, { lane: 1, beat: 1 }], route: 'LL', ms: gap },
+        ]
+      : [
+          { label: 'Threshold', notes: [left, down], route: '', ms: limit },
+          {
+            label: pair ? 'Step pair' : 'Full beat',
+            notes: [pair?.first ?? left, pair?.second ?? { lane: 1, beat: 1 }],
+            route: '',
+            ms: gap,
+          },
+        ]
 
   return (
-    <figure className="thresholdGuide">
+    <figure className={example ? 'thresholdGuide scoobieExample' : 'thresholdGuide'}>
       <svg
         role="img"
-        viewBox={settings ? '0 0 454 164' : '0 0 300 164'}
+        viewBox={example ? '0 0 300 204' : settings ? '0 0 454 164' : '0 0 300 164'}
         aria-label={lines
           .map((line) => line.label + ' ' + line.route + ' ' + Math.round(line.ms) + ' ms')
           .join(', ')}
       >
         {lines.map(({ label, notes, route, ms }, i) => {
-          const start = reverse ? 118 : 38
+          const height = example ? 156 : 116
+          const start = reverse ? height + 2 : 38
           const step = (reverse ? -1 : 1) * ms * scale
           return (
             <g key={label} transform={'translate(' + (i * 152 + 2) + ' 0)'}>
               <text x="72" y="13" textAnchor="middle" fontSize="12" fill="#d9daeb">
                 {label}
               </text>
-              <rect x="6" width="132" y="20" height="116" rx="5" fill="#090a11" stroke="#333344" />
+              <rect x="6" width="132" y="20" height={height} rx="5" fill="#090a11" stroke="#333344" />
               {[1, 2, 3].map((k) => (
-                <path key={k} stroke="#202230" d={'M' + (6 + 33 * k) + ' 21v114'} />
+                <path key={k} stroke="#202230" d={'M' + (6 + 33 * k) + ' 21v' + (height - 2)} />
               ))}
               {notes.map((note, k) => (
                 <g key={k} transform={'translate(0 ' + (start + k * step) + ')'}>
@@ -81,7 +88,14 @@ export function ThresholdGuide({
                   </g>
                 </g>
               ))}
-              <text x="72" y="154" textAnchor="middle" fontSize="13" fontWeight="700" fill="#d6c5ff">
+              <text
+                x="72"
+                y={height + 38}
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight="700"
+                fill="#d6c5ff"
+              >
                 {Math.round(ms)} ms
               </text>
             </g>
@@ -89,7 +103,20 @@ export function ThresholdGuide({
         })}
       </svg>
       <figcaption>
-        {settings ? (
+        {example ? (
+          <>
+            <strong>At {threshold} BPM, would you double step or do the Scoobie?</strong>
+            <span>
+              Read {reverse ? 'bottom to top' : 'top to bottom'}. Each step is {Math.round(limit)} ms
+              apart. For the Scoobie, alternate feet and turn so your right foot can reach Left while
+              your left foot stays on Right.
+            </span>
+            <span>
+              To skip the turn, use your right foot on Down and Right. Above {threshold} BPM, the guide
+              favors alternating. Below it, a double step costs less.
+            </span>
+          </>
+        ) : settings ? (
           <>
             <strong>At {threshold} BPM, would you double step or cross over?</strong>
             <span>
@@ -104,10 +131,7 @@ export function ThresholdGuide({
               For a double step, use L on Left and Down, then R on Right. A full beat gives you{' '}
               {Math.round(gap)} ms to move the same foot.
             </span>
-            <span>
-              Raise the slider to double step at faster speeds. Lower it to alternate sooner. Scoobies
-              break even at {scoobyLimit(threshold)} BPM.
-            </span>
+            <span>Raise the slider to double step at faster speeds. Lower it to alternate sooner.</span>
           </>
         ) : (
           <>

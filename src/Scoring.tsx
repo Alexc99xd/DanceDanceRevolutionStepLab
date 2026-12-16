@@ -1,16 +1,18 @@
 import { defaultThreshold } from './chart'
-import { Row, measureScores, staminaWeights, techniqueWeights, scoobyLimit } from './solver'
+import { Row, measureScores, staminaWeights, techniqueWeights } from './solver'
 
 export function Scoring({
   rows,
   measure,
   first,
   threshold = defaultThreshold,
+  scoobie = threshold,
 }: {
   rows: Row[]
   measure: number
   first: number
   threshold?: number
+  scoobie?: number
 }) {
   const { before, now, weighted, blend } = measureScores(rows, measure - first)
   return (
@@ -66,9 +68,9 @@ export function Scoring({
               raised to 1.6.
             </p>
             <p>
-              Your crossover break-even point is {threshold} BPM in eighth notes. Scoobies use{' '}
-              {scoobyLimit(threshold)} BPM. Divide 30 by the gap in seconds to get the equivalent BPM.
-              Divide that BPM by the break-even point to get the speed ratio.
+              Your crossover break-even point is {threshold} BPM in eighth notes. Scoobies use {scoobie}{' '}
+              BPM. Divide 30 by the gap in seconds to get the equivalent BPM. Divide that BPM by the
+              break-even point to get the speed ratio.
             </p>
             <p>
               Below the threshold, doubles score 5 × ratio raised to 1.48. Above it, multiply the excess

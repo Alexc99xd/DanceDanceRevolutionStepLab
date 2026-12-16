@@ -352,6 +352,18 @@ main {
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 65%, #44454a, #17181b 70%, #0a0a0c);
 }
+.scene .cabinet {
+  position: absolute;
+  width: 235%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 9%;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.45;
+  mask-image: linear-gradient(black 15%, transparent 78%);
+}
 .pad {
   height: 77%;
   max-width: 82%;
@@ -2368,7 +2380,7 @@ dialog a {
 }
 .techOption label {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 64px;
+  grid-template-columns: 74px minmax(0, 1fr) 64px;
   align-items: center;
   gap: 10px;
   padding: 3px 12px 10px;
@@ -2384,4 +2396,24 @@ dialog a {
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+
+.techOption label.linkThresholds {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.linkThresholds input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.techOption input[type='range']:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+dialog .thresholdGuide.scoobieExample svg {
+  width: min(100%, 300px);
 }

@@ -14,6 +14,7 @@ import {
   strategies,
   thresholds,
   thresholdFor,
+  scoobieFor,
   totalBeats,
   snap,
   measure,
@@ -353,7 +354,7 @@ export function Techniques({
   change: (s: Preferences | undefined) => void
   local?: boolean
   options?: Options
-  adjust?: (s: Preferences, bpm: number) => void
+  adjust?: (s: Preferences, bpm: number, kind?: 'scoobie' | 'link' | 'reset') => void
 }) {
   return (
     <div
@@ -400,6 +401,8 @@ export function Techniques({
         )
         if (!options || !adjust) return button
         const bpm = thresholdFor(options, s)
+        const linked = options.scoobies?.[s] === undefined
+        const scoobie = scoobieFor(options, s)
         return (
           <div key={s} className={'techOption' + (on ? ' chosen' : '')}>
             {button}
@@ -416,6 +419,31 @@ export function Techniques({
                 onChange={(e) => adjust(s, +e.target.value)}
               />
               <strong>{bpm} BPM</strong>
+            </label>
+            <label>
+              Scoobie
+              <input
+                type="range"
+                min="80"
+                aria-valuemin={bpm}
+                max="350"
+                step="5"
+                disabled={linked}
+                aria-label={s + ' Scoobie threshold'}
+                aria-valuetext={scoobie + ' BPM'}
+                value={scoobie}
+                onChange={(e) => adjust(s, +e.target.value, 'scoobie')}
+              />
+              <strong>{scoobie} BPM</strong>
+            </label>
+            <label className="linkThresholds">
+              <input
+                type="checkbox"
+                checked={linked}
+                aria-label={s + ' lock Scoobie to double step'}
+                onChange={(e) => adjust(s, bpm, e.target.checked ? 'link' : 'scoobie')}
+              />
+              Lock Scoobie to double step
             </label>
           </div>
         )
@@ -443,16 +471,25 @@ export function Settings({
     threshold: undefined,
     thresholds: Object.fromEntries(strategies.map((s) => [s, thresholdFor(opts, s)])),
   }))
-  const adjust = (strategy: Preferences, bpm: number) =>
-    set({ ...o, strategy, thresholds: { ...o.thresholds, [strategy]: bpm } })
+  const adjust = (strategy: Preferences, bpm: number, kind?: 'scoobie' | 'link' | 'reset') => {
+    const scoobies = { ...o.scoobies }
+    const limits = { ...o.thresholds }
+    if (kind === 'scoobie') scoobies[strategy] = Math.max(bpm, thresholdFor(o, strategy))
+    else {
+      limits[strategy] = bpm
+      if (kind === 'link' || kind === 'reset') delete scoobies[strategy]
+      else if (scoobies[strategy] !== undefined) scoobies[strategy] = Math.max(bpm, scoobies[strategy]!)
+    }
+    set({ ...o, strategy, thresholds: limits, scoobies })
+  }
   const [labelDraft, changeLabels] = useState(labels)
 
   return (
     <Modal title="Footwork settings" close={close}>
       <h3>Preferred techniques</h3>
       <p>
-        Each slider sets the double step threshold for that technique in eighth notes. Moving it selects
-        the technique.
+        Set the eighth-note BPM where you prefer alternating feet. Unlock Scoobie to double step those
+        patterns at higher speeds. Moving a slider selects that playstyle.
       </p>
 
       <Techniques
@@ -462,10 +499,11 @@ export function Settings({
         change={(strategy) => set({ ...o, strategy: strategy ?? 'Play as intended' })}
       />
       <div className="setting">
-        <button className="bare" onClick={() => adjust(o.strategy, thresholds[o.strategy])}>
+        <button className="bare" onClick={() => adjust(o.strategy, thresholds[o.strategy], 'reset')}>
           Reset {o.strategy} to {thresholds[o.strategy]} BPM
         </button>
         <ThresholdGuide reverse={reverse} settings threshold={thresholdFor(o)} />
+        <ThresholdGuide reverse={reverse} settings scooby threshold={scoobieFor(o)} />
       </div>
       <div className="setting">
         <label>

@@ -9,6 +9,7 @@ import {
   defaultOptions,
   defaultThreshold,
   thresholdFor,
+  scoobieFor,
   technique,
   snap,
 } from './chart'
@@ -76,8 +77,6 @@ export function pace(dt: number, threshold = defaultThreshold) {
     fast: ratio > 1.00001,
   }
 }
-export const scoobyLimit = (threshold = defaultThreshold) =>
-  Math.round((threshold * 160) / defaultThreshold)
 // A side, vertical, opposite side, return forms a scoobie entry.
 // Don't extend its speed penalty across a rest or a jump.
 function markRuns(groups: Planned[][], time: (beat: number) => number) {
@@ -107,8 +106,7 @@ function transition(
   const simple = mode === 'Least technical'
   const save = mode === 'Preserve stamina'
   const intended = mode === 'Play as intended'
-  const limit = thresholdFor(opts)
-  const threshold = scoobyRun ? scoobyLimit(limit) : limit
+  const threshold = scoobyRun ? scoobieFor(opts) : thresholdFor(opts)
   const tempo = pace(dt, threshold)
   const spin = hits[0].spin
   const holds = prev.holds.filter((h) => (h.release ?? h.end!) > beat)
@@ -235,7 +233,8 @@ function transition(
         // player has time to shortcut a turn. Allow a fresh start after a rest.
         const recovery = dt >= 0.28 && beat - prev.row.beat > 0.5
         if (holds.length) cost += 0.2
-        else if (tempo.fast) cost += 22 + 4 * (rush - 1)
+        else if (tempo.fast || (scoobyRun && tempo.rate === threshold)) cost += 22 + 4 * (rush - 1)
+        else if (scoobyRun) cost += 0.1 + 1.25 * rush ** 3
         else if (simple || save) cost += 0.1 + (simple ? 1.25 * rush ** 6 : 5.5 * rush ** 3)
         else if (intended && recovery) cost += 0.1 + 0.8 * rush ** 3
         else cost += 0.1 + 4.6 * rush ** 3
@@ -286,7 +285,7 @@ function transition(
     if (Math.abs(spin) === 360) turn = 0
   } else if (cross) {
     tags.push(lateral ? 'Scoobie' : under ? 'Crossunder' : 'Crossover')
-    cost += scale * (lateral ? 2 : under ? 1.3 : 1.4)
+    cost += (scoobyRun && !tempo.fast ? Math.max(1, scale) : scale) * (lateral ? 2 : under ? 1.3 : 1.4)
     if (prev.last === -1 || dt > 0.65) cost += 2.1
     if (dt > 0.3 && !holds.length && !hits.some((h) => h.cue)) cost += 4
   }
@@ -524,11 +523,11 @@ export const techniqueWeights = {
   Shock: 0,
   Spin: 1.1,
 }
-export function overLimit(row: Row, threshold = defaultThreshold) {
+export function overLimit(row: Row, threshold = defaultThreshold, scoobie = threshold) {
   return (
     row.tags.includes('Double step') &&
     !row.tags.includes('Jack') &&
-    (row.rate ?? 0) > (row.scoobyRun ? scoobyLimit(threshold) : threshold)
+    (row.rate ?? 0) > (row.scoobyRun ? scoobie : threshold)
   )
 }
 // A candle keeps the side foot in place while the other foot sweeps
@@ -639,8 +638,8 @@ function assess(rows: Row[], c: Chart, opts: Options) {
       (sum, [label, weight]) => sum + (tag(label) ? weight : 0),
       0,
     )
-    const threshold = thresholdFor(opts, c.strategies?.[Math.floor(row.beat / 4)])
-    const limit = row.scoobyRun ? scoobyLimit(threshold) : threshold
+    const mode = c.strategies?.[Math.floor(row.beat / 4)]
+    const limit = row.scoobyRun ? scoobieFor(opts, mode) : thresholdFor(opts, mode)
     const rating = pace(row.rate ? 30 / row.rate : dt, limit)
     // Fast jacks need repeated lifts even with zero horizontal travel.
     const repeated = jack && !rest ? clamp(3.5 * (cadence / 6) ** 1.6, 1, 10) : 0
@@ -761,7 +760,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
       // Keep the calibrated tie for an ordinary scoobie entry. Extra
       // effort from chaining turns increases above the break-even speed.
       if (turn && !moving) demand += sustained * clamp((rating.rate - limit) / 200, 0, 0.4)
-      if (overLimit(row, threshold))
+      if (overLimit(row, limit))
         row.issue ??= 'Double step outside your range. Try a different entry foot.'
     }
     row.effort = rounded(Math.max(1, demand, repeated, 0.78 * stamina + 0.16 * speed))

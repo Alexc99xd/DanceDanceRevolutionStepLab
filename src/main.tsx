@@ -1,7 +1,7 @@
 import { Scoring } from './Scoring'
 import { ChartNoAxesColumn } from 'lucide-react'
 import { decodeGuide, Published, routeKey } from './guides'
-import { restoreOptions, thresholdFor, turned, turns, Turn } from './chart'
+import { restoreOptions, thresholdFor, scoobieFor, turned, turns, Turn } from './chart'
 import { GuideDialog } from './Dialogs'
 import type { Row } from './solver'
 import { NoteDefs } from './Notes'
@@ -449,7 +449,8 @@ function App() {
               (c.source === 'Seed'
                 ? 'Shared guide'
                 : technique(c.strategies?.[m - c.first] ?? opts.strategy))}{' '}
-            · Double step {thresholdFor(opts, c.strategies?.[m - c.first])} BPM
+            · Double step {thresholdFor(opts, c.strategies?.[m - c.first])} BPM · Scoobie{' '}
+            {scoobieFor(opts, c.strategies?.[m - c.first])} BPM
           </small>
           <small>Audio (coming soon)</small>
         </div>
@@ -459,6 +460,7 @@ function App() {
             measure={m}
             first={c.first}
             threshold={thresholdFor(opts, c.strategies?.[m - c.first])}
+            scoobie={scoobieFor(opts, c.strategies?.[m - c.first])}
           />
         )}
         {page === 0 && (
