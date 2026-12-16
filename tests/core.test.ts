@@ -923,6 +923,26 @@ test('Bi long stream alternates even on the sides in every style', () => {
       assert.equal(rows.filter((r) => r.tags.includes('Foot switch')).length, 124, turn + ' ' + strategy)
     }
 })
+test('pad mirrors vertical landings and keeps crossed shoes above or below center', () => {
+  for (const foot of ['L', 'R'] as const) {
+    const i = foot === 'L' ? 0 : 1
+    const sign = i === 0 ? -1 : 1
+    for (const middle of ['U', 'D']) {
+      const other = foot === 'L' ? 'R' : 'L'
+      const c = phrase(other + middle + foot + middle)
+      c.notes.forEach((n, j) => (n.foot = j % 2 ? foot : other))
+      const rows = solve(c)
+      const shoes = frame(rows, rows[2].time, rows[2].beat)
+      const support = shoes[i]
+      const crossing = shoes[1 - i]
+      assert.ok(support.x * sign > 0 && Math.abs(support.x) < 0.5)
+      assert.ok(support.y * (middle === 'U' ? -1 : 1) > 0.5)
+      assert.ok(crossing.x * sign > 0.5)
+      assert.ok(crossing.y * (middle === 'U' ? 1 : -1) > 0.2)
+      assert.equal(frame(rows, rows[3].time, rows[3].beat)[1 - i].y, crossing.y)
+    }
+  }
+})
 test('short side pairs use their own limit and support both crossing paths', () => {
   const pair = phrase('LL', 338)
   const fast = { ...defaultOptions, sideSwitch: 180 }
@@ -949,7 +969,10 @@ test('Strat trades Bi hold after each pair and the editor can move or remove han
     rows.filter((r) => r.tags.includes('Footswitch freeze')).map((r) => r.beat)
   const rows = solve(c, opts)
   assert.deepEqual(swaps(rows), [1, 1.75, 2.5])
-  assert.deepEqual(rows.flatMap((r) => r.hits.flatMap((h) => h.release ?? [])), [0.75, 1.5, 2.25])
+  assert.deepEqual(
+    rows.flatMap((r) => r.hits.flatMap((h) => h.release ?? [])),
+    [0.75, 1.5, 2.25],
+  )
   assert.equal(
     rows.flatMap((r) => r.hits.filter((h) => !h.cue).map((h) => h.foot)).join(''),
     'RLRRLLRRL',
