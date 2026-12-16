@@ -28,6 +28,8 @@ import {
   Grid3X3,
   RotateCcw,
   Hand,
+  Volume2,
+  VolumeX,
   Maximize,
   Minimize,
   Repeat2,
@@ -56,6 +58,14 @@ export type Playback = {
   onLoop: () => void
   sound: boolean
   audio: () => void
+  song?: {
+    volume: number
+    setVolume: (n: number) => void
+    muted: boolean
+    setMuted: (m: boolean) => void
+    delay: number
+    setDelay: (n: number) => void
+  }
   labels: boolean
   zoom: number
   setZoom: (n: number) => void
@@ -121,6 +131,18 @@ export function Player(p: Playback) {
   } = p
   const { beat, bpm, stopped } = timer.at(time)
   const ref = useRef<HTMLDivElement>(null)
+  const clapButton = (
+    <button
+      aria-label="Step sounds"
+      aria-pressed={sound}
+      className={sound ? 'clap on' : 'clap'}
+      onClick={audio}
+    >
+      <Hand />
+      {p.song ? 'Clap ' : ''}
+      {sound ? 'on' : 'off'}
+    </button>
+  )
   const [full, setFull] = useState(false)
   useEffect(() => {
     const f = () => setFull(!!document.fullscreenElement)
@@ -200,15 +222,7 @@ export function Player(p: Playback) {
             <span className="times">
               {formatTime(time)} <em>/</em> <span>{formatTime(timer.duration)}</span>
             </span>
-            <button
-              title={sound ? 'Mute step sounds' : 'Enable step sounds'}
-              aria-label="Step sounds"
-              aria-pressed={sound}
-              className={'icon sound' + (sound ? ' on' : '')}
-              onClick={audio}
-            >
-              <Hand />
-            </button>
+            {!p.song && clapButton}
           </div>
           <div className="modes">
             <div className="selectlike scrollChoice" title="Scroll speed · note spacing">
@@ -259,8 +273,83 @@ export function Player(p: Playback) {
             </button>
           </div>
         </div>
+        {p.song && (
+          <div className="audioBar">
+            {clapButton}
+            <SongControls {...p.song} />
+          </div>
+        )}
       </div>
     </div>
+  )
+}
+function SongControls({
+  volume,
+  setVolume,
+  muted,
+  setMuted,
+  delay,
+  setDelay,
+}: NonNullable<Playback['song']>) {
+  const pct = Math.round(volume * 100)
+  const adjust = (ms: number) => setDelay(clamp(Math.round(ms), -2000, 2000))
+  return (
+    <>
+      <div className="songLevel">
+        <button
+          aria-label="Mute song"
+          aria-pressed={muted}
+          title={muted ? 'Unmute song' : 'Mute song'}
+          onClick={() => setMuted(!muted)}
+        >
+          {muted || !pct ? <VolumeX /> : <Volume2 />}
+        </button>
+        <input
+          type="range"
+          aria-label="Song volume"
+          min="0"
+          max="100"
+          value={pct}
+          onChange={(e) => {
+            setMuted(false)
+            setVolume(+e.target.value / 100)
+          }}
+        />
+        <output>{muted ? 'Muted' : pct + '%'}</output>
+      </div>
+      <div
+        className="songDelay"
+        title="All songs. Negative plays music earlier, positive plays it later."
+      >
+        Song offset
+        <button aria-label="Play song 5 ms earlier" onClick={() => adjust(delay - 5)}>
+          −
+        </button>
+        <label>
+          {delay > 0 ? '+' : ''}
+          <input
+            aria-label="Song offset in milliseconds"
+            type="number"
+            min="-2000"
+            max="2000"
+            value={delay}
+            onChange={(e) => adjust(+e.target.value)}
+          />{' '}
+          ms
+        </label>
+        <button aria-label="Play song 5 ms later" onClick={() => adjust(delay + 5)}>
+          +
+        </button>
+        <button
+          title="Reset song offset"
+          aria-label="Reset song offset"
+          disabled={!delay}
+          onClick={() => adjust(0)}
+        >
+          <RotateCcw />
+        </button>
+      </div>
+    </>
   )
 }
 export const hint: Record<string, string> = {

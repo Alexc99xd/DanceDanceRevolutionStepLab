@@ -2167,6 +2167,9 @@ dialog a {
   .practiceDesk .player:not(.full) .screens {
     height: clamp(425px, calc(100svh - 272px), min(760px, 45vw));
   }
+  .practiceDesk .player:not(.full):has(.songLevel) .screens {
+    height: clamp(385px, calc(100svh - 312px), min(760px, 45vw));
+  }
   .practiceDesk .controls {
     padding: 4px 9px 10px;
     container-type: inline-size;
@@ -2470,28 +2473,70 @@ dialog .thresholdGuide.scoobieExample svg {
 #chart-editor > h2 {
   margin: 0 0 12px;
 }
-.musicToggle {
+.audioBar,
+.songLevel,
+.songDelay,
+.songDelay label {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.musicToggle input {
-  width: auto;
+.audioBar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+  color: var(--muted);
 }
-
-.musicToggle label {
-  display: flex;
-  align-items: center;
+.audioBar button {
+  min-height: 28px;
+  padding: 4px 7px;
   gap: 5px;
+  font-size: 12px;
 }
-.musicToggle input[type='range'] {
-  width: 100px;
+.audioBar svg {
+  width: 15px;
+  height: 15px;
+}
+.audioBar button.on {
+  color: #54ebde;
+  border-color: #268b88;
+  background: #142c31;
+}
+.songLevel input {
+  width: clamp(72px, 8vw, 135px);
+  padding: 0;
   accent-color: var(--accent);
 }
-.musicToggle output {
+.songLevel output {
   width: 38px;
-  font-variant-numeric: tabular-nums;
+}
+.songDelay label {
+  flex-direction: row;
+  gap: 1px;
+  color: var(--text);
+}
+.songDelay input {
+  appearance: textfield;
+  text-align: center;
+  width: 44px;
+  font-size: 12px;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+}
+.songDelay input::-webkit-inner-spin-button,
+.songDelay input::-webkit-outer-spin-button {
+  appearance: none;
+}
+@media (max-width: 620px) {
+  .songDelay {
+    width: 100%;
+    justify-content: center;
+  }
 }
 .library img {
   border-radius: 6px;
@@ -2536,4 +2581,13 @@ dialog .thresholdGuide.scoobieExample svg {
     width: 52px;
     height: 52px;
   }
+}
+
+.transport .clap {
+  padding: 3px;
+  gap: 2px;
+  font-size: 11px;
+}
+.transport .clap svg {
+  width: 14px;
 }

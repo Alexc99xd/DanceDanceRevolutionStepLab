@@ -166,7 +166,12 @@ function App() {
   }, [volume, media.music])
   const music = useRef<HTMLAudioElement>(null)
   const [muted, setMuted] = useState(false)
-  const offset = c.offset ?? 0
+  const [delay, setDelay] = useStored('audio-delay-ms', () => 0)
+  const offset = (c.offset ?? 0) + delay / 1000
+  const seekVersion = useRef(0)
+  useEffect(() => {
+    if (!playing) syncMusic(last.current, false)
+  }, [offset, playing])
   function syncMusic(t: number, run: boolean) {
     const el = music.current
     if (!el || el.error) return
@@ -189,6 +194,7 @@ function App() {
     open(name)
   }
   function seek(t: number) {
+    seekVersion.current++
     if (loop && (t < timer.time(loop.start) || t >= timer.time(loop.end))) setLoop(null)
     last.current = clamp(t, 0, timer.duration)
     syncMusic(last.current, playing)
@@ -205,13 +211,14 @@ function App() {
     seek(j < 0 ? 0 : j >= rows.length ? timer.duration : rows[j].time)
   }
   const clap = useRef<AudioBuffer>()
-  function beep() {
+  function beep(when = 0) {
     const ctx = audio.current
     if (!ctx || !clap.current) return
     const source = ctx.createBufferSource()
     source.buffer = clap.current
     source.connect(ctx.destination)
-    source.start()
+    source.start(when)
+    return source
   }
   async function clickTrack() {
     if (sound) {
@@ -219,7 +226,7 @@ function App() {
       return
     }
     try {
-      const ctx = (audio.current ??= new AudioContext())
+      const ctx = (audio.current ??= new AudioContext({ latencyHint: 'interactive' }))
       await ctx.resume()
       clap.current ??= await ctx.decodeAudioData(await (await fetch('./clap.wav')).arrayBuffer())
       beep()
@@ -232,6 +239,13 @@ function App() {
     if (!playing) return
     const el = music.current
     syncMusic(last.current, true)
+    const pending = new Set<AudioBufferSourceNode>()
+    let version = seekVersion.current
+    let cursor = current(rows, last.current - 0.0001) + 1
+    function clearClaps() {
+      for (const source of pending) source.stop()
+      pending.clear()
+    }
     let id: number,
       start = performance.now()
     const tick = (now: number) => {
@@ -246,16 +260,29 @@ function App() {
           timer.time(loop.start) +
           ((t - timer.time(loop.end)) % (timer.time(loop.end) - timer.time(loop.start)))
         syncMusic(t, true)
+        seekVersion.current++
       }
       if (sound) {
-        const i = current(rows, t)
-        if (
-          i >= 0 &&
-          rows[i].hits.some((h) => !h.cue) &&
-          (i !== current(rows, last.current) || last.current === 0) &&
-          t - rows[i].time < 0.12
-        )
-          beep()
+        const ctx = audio.current!
+        if (version !== seekVersion.current) {
+          clearClaps()
+          cursor = current(rows, last.current - 0.0001) + 1
+          if (loop && t < last.current) cursor = current(rows, timer.time(loop.start) - 0.0001) + 1
+          version = seekVersion.current
+        }
+        // Queue one clap per scoring row ahead of the render frame.
+        const latency = Math.min(0.15, (ctx.baseLatency || 0) + (ctx.outputLatency || 0))
+        const horizon = t + speed * (0.1 + latency)
+        const end = loop ? timer.time(loop.end) : Infinity
+        while (cursor < rows.length && rows[cursor].time <= horizon && rows[cursor].time < end) {
+          const row = rows[cursor++]
+          if (!row.hits.some((h) => !h.cue) || row.time < t - 0.06 * speed) continue
+          const source = beep(ctx.currentTime + Math.max(0, (row.time - t) / speed - latency))
+          if (source) {
+            pending.add(source)
+            source.onended = () => pending.delete(source)
+          }
+        }
       }
       last.current = Math.min(t, timer.duration)
       setTime(last.current)
@@ -264,6 +291,7 @@ function App() {
     }
     id = requestAnimationFrame(tick)
     return () => {
+      clearClaps()
       cancelAnimationFrame(id)
       el?.pause()
     }
@@ -384,6 +412,7 @@ function App() {
     onLoop: () => dialog('loop'),
     sound,
     audio: clickTrack,
+    song: media.music ? { volume, setVolume, muted, setMuted, delay, setDelay } : undefined,
     zoom,
     setZoom,
     opts,
@@ -489,32 +518,15 @@ function App() {
             {scoobieFor(opts, c.strategies?.[m - c.first])} BPM
           </small>
           {media.music && (
-            <div className="musicToggle">
-              <label>
-                <input type="checkbox" checked={!muted} onChange={() => setMuted(!muted)} /> Song audio
-              </label>
-              <input
-                type="range"
-                aria-label="Song volume"
-                min="0"
-                max="100"
-                value={Math.round(volume * 100)}
-                onChange={(e) => {
-                  setMuted(false)
-                  setVolume(+e.target.value / 100)
-                }}
-              />
-              <output>{Math.round(volume * 100)}%</output>
-              <audio
-                key={media.music}
-                ref={music}
-                src={media.music}
-                muted={muted}
-                preload="auto"
-                onLoadedMetadata={() => syncMusic(last.current, playing)}
-                onError={() => notify('This browser cannot decode the song audio.')}
-              />
-            </div>
+            <audio
+              key={media.music}
+              ref={music}
+              src={media.music}
+              muted={muted}
+              preload="auto"
+              onLoadedMetadata={() => syncMusic(last.current, playing)}
+              onError={() => notify('This browser cannot decode the song audio.')}
+            />
           )}
         </div>
         {page === 3 && (
