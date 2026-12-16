@@ -936,8 +936,11 @@ test('pad mirrors vertical landings and keeps crossed shoes above or below cente
       const support = shoes[i]
       const crossing = shoes[1 - i]
       assert.ok(support.x * sign > 0 && Math.abs(support.x) < 0.5)
-      assert.ok(support.y * (middle === 'U' ? -1 : 1) > 0.5)
-      assert.ok(crossing.x * sign > 0.5)
+      const reach = support.y * (middle === 'U' ? -1 : 1)
+      assert.ok(reach >= 0.4 && reach <= 0.5)
+      assert.ok(crossing.x * sign >= 0.4 && crossing.x * sign <= 0.5)
+      const first = frame(rows, rows[0].time, rows[0].beat)[1 - i]
+      assert.ok(first.x * -sign >= 0.5 && first.x * -sign <= 0.6)
       assert.ok(crossing.y * (middle === 'U' ? 1 : -1) > 0.2)
       assert.equal(frame(rows, rows[3].time, rows[3].beat)[1 - i].y, crossing.y)
     }

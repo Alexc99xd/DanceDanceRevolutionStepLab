@@ -1175,15 +1175,17 @@ function pose(row: Row | undefined, i: number, landing = row): Pose {
   const vertical = lanes.length === 1 && x === 0
   let px = x,
     py = y
+  // The inner panel edge is 0.5 from center. Let the toe or heel reach
+  // across it, allowing a little more travel for a sideways step.
   if (vertical) {
-    px = i === 0 ? -0.28 : 0.28
-    py = y * 0.72
+    px = i === 0 ? -0.25 : 0.25
+    py = y * 0.46
   } else if (side) {
-    px = x * 0.76
-    if (offset) py = depth * 0.3
+    px = x * (cross ? 0.49 : 0.56)
+    if (offset) py = depth * 0.26
   } else if (swap && lanes.length === 1) {
     px = Math.sign(x) * 0.08
-    py = -depth * 0.3
+    py = -depth * 0.26
   }
   const angle =
     lanes.length === 2
