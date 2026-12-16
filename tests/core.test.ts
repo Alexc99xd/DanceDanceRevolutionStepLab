@@ -17,7 +17,7 @@ import {
   technique,
   strategies,
 } from '../src/chart'
-import { entryRisk, frame, solve, pace } from '../src/solver'
+import { barYaw, entryRisk, frame, solve, pace } from '../src/solver'
 import { parseImage } from '../src/reader'
 import charts from '../src/samples.json'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -923,7 +923,7 @@ test('Bi long stream alternates even on the sides in every style', () => {
       assert.equal(rows.filter((r) => r.tags.includes('Foot switch')).length, 124, turn + ' ' + strategy)
     }
 })
-test('Healing-D-Vision Challenge measures 78-85 turn the support shoe before landing', () => {
+test('Healing-D-Vision Challenge measures 78-85 turn the torso while planted shoes stay fixed', () => {
   const c = phrase('LULURURULDLDRDRD'.repeat(2) + 'LURULDRD'.repeat(4), 360)
   c.notes.forEach((n, i) => (n.foot = i % 2 ? 'R' : 'L'))
   const rows = solve(c)
@@ -932,6 +932,10 @@ test('Healing-D-Vision Challenge measures 78-85 turn the support shoe before lan
     const next = rows[j + 1]
     const foot = j % 2
     const landed = frame(rows, r.time, r.beat)[foot]
+    const yaw = barYaw(rows, j, r.time)
+    if (r.tags.includes('Crossunder')) assert.ok(yaw < -0.8)
+    if (r.tags.includes('Crossover')) assert.ok(yaw > 0.8)
+    assert.ok(Math.abs(yaw - barYaw(rows, j - 1, r.time - 0.0001)) < 0.003)
     for (const t of [0.5, 0.9, 1]) {
       const shoe = frame(rows, r.time + (next.time - r.time) * t, r.beat + 0.5 * t)[foot]
       assert.equal(shoe.angle, landed.angle)

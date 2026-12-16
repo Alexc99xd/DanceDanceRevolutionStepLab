@@ -1,8 +1,8 @@
 import { NoteMark, ShockStrip, MineMark } from './Notes'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Grid2X2, PersonStanding } from 'lucide-react'
-import { Chart, Foot, feet, clamp, dirs } from './chart'
-import { Row, Pose, frame, feetOrder, current } from './solver'
+import { Chart, Foot, feet, dirs } from './chart'
+import { Row, Pose, frame, feetOrder, current, barYaw } from './solver'
 
 const arrow = 'M50 85V18M25 46L50 18L75 46'
 const angles = [-90, 180, 0, 90]
@@ -254,20 +254,21 @@ function Shoe({ foot, p }: { foot: Foot; p: Pose }) {
   )
 }
 
-function BarPlayer({ poses }: { poses: Pose[] }) {
+function BarPlayer({ poses, yaw }: { poses: Pose[]; yaw: number }) {
   // Orthographic rear view. Hips turn with the stance, shoulders rotate
   // through a smaller arc, and both hand contacts stay fixed on the rail.
-  const yaw = clamp((poses[0].angle + poses[1].angle) / 145, -1, 1)
   const cx = 200 + 18 * (poses[0].x + poses[1].x)
   const y = 177 + 7 * (poses[0].y + poses[1].y) - 4 * (poses[0].lift + poses[1].lift)
-  const sx = cx + yaw * 13
-  const hip = 21 * Math.cos(yaw * 1.12),
-    shoulder = 36 * Math.cos(yaw * 0.79)
+  const sx = cx + yaw * 18
+  const hipAngle = yaw * 1.45
+  const shoulderAngle = yaw * 1.05
+  const hip = 21 * Math.cos(hipAngle),
+    shoulder = 36 * Math.cos(shoulderAngle)
   const limbs = [-1, 1].map((s, i) => {
     const p = poses[i],
       f = feetOrder[i]
     const hx = cx + s * hip,
-      hy = y + s * 12 * yaw
+      hy = y + s * 11 * Math.sin(hipAngle)
     const ax = 200 + 100 * p.x,
       ay = 279 + 51 * p.y - 15 * p.lift
     const bend = Math.sqrt(Math.max(0, 1 - ((ax - hx) ** 2 + (ay - hy) ** 2) / 178 ** 2))
@@ -275,7 +276,7 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
     const ky = (hy + ay) / 2 - bend * 20
     const leg = 'M' + hx + ' ' + hy + ' L' + kx + ' ' + ky + ' L' + ax + ' ' + (ay - 6)
     const ox = sx + s * shoulder,
-      oy = y - 87 + s * 7 * yaw
+      oy = y - 87 + s * 18 * Math.sin(shoulderAngle)
     const arm =
       'M' +
       ox +
@@ -340,8 +341,8 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
         stroke="#747fa8"
         strokeWidth="28"
       />
-      <g transform={'translate(' + sx + ' ' + (y - 130) + ')'}>
-        <path d="M0 14V44" stroke="#bbbddd" strokeWidth="18" />
+      <g transform={'translate(' + (sx + yaw * 6) + ' ' + (y - 130) + ')'}>
+        <path d={`M0 14L${-yaw * 6} 44`} stroke="#bbbddd" strokeWidth="18" />
         <circle r="24" fill="#e7e8fa" stroke="#14152c" strokeWidth="4" />
       </g>
       <path
@@ -375,13 +376,13 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
       <g
         transform={
           'translate(' +
-          (sx - 4 * yaw) +
+          (sx - 14 * yaw) +
           ' ' +
           (y - 65) +
           ') rotate(' +
-          15 * yaw +
+          22 * yaw +
           ') scale(' +
-          (1 - 0.3 * Math.abs(yaw)) +
+          Math.cos(shoulderAngle) +
           ' 1)'
         }
       >
@@ -459,7 +460,7 @@ export function Stage({
         </div>
       )}
       {bar ? (
-        <BarPlayer poses={poses} />
+        <BarPlayer poses={poses} yaw={barYaw(rows, i, time)} />
       ) : (
         <svg className="pad" viewBox="-10 -10 320 324" aria-label="Pad with left and right feet">
           <Platform />

@@ -1156,6 +1156,21 @@ function avoidMines(rows: Row[], c: Chart, time: (b: number) => number) {
   return result
 }
 
+// The torso follows the stance independently of the planted shoes. Blend
+// across nearby steps so a fast change of direction takes more than one tap.
+export function barYaw(rows: Row[], index: number, time: number) {
+  const facing = (i: number) => clamp((rows[i]?.turn ?? 0) / 135, -1, 1)
+  const lead = 0.125,
+    settle = 0.055
+  while (index >= 0 && time - rows[index].time < settle) index--
+  let yaw = facing(index)
+  for (let i = index + 1; i < rows.length && rows[i].time - time < lead; i++) {
+    const t = clamp((time - rows[i].time + lead) / (lead + settle), 0, 1)
+    yaw += (facing(i) - facing(i - 1)) * t * t * (3 - 2 * t)
+  }
+  return yaw
+}
+
 export type Pose = { x: number; y: number; angle: number; lift: number; hit: number; lanes: number[] }
 export function current(rows: Row[], time: number) {
   let l = 0,
