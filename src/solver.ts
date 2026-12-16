@@ -1178,7 +1178,7 @@ function pose(row: Row | undefined, i: number, landing = row): Pose {
   // The inner panel edge is 0.5 from center. Let the toe or heel reach
   // across it, allowing a little more travel for a sideways step.
   if (vertical) {
-    px = i === 0 ? -0.25 : 0.25
+    px = i === 0 ? -0.3 : 0.3
     py = y * 0.46
   } else if (side) {
     px = x * (cross ? 0.49 : 0.56)
