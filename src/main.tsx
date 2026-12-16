@@ -58,7 +58,12 @@ const demo: Chart = {
 type ModalType = 'seed' | 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
 const pages = ['Practice', 'Chart editor', 'Review deck', 'Scoring']
 const icons = [PlayCircle, Grid2X2, Layers, ChartNoAxesColumn]
-function useStored<T>(key: string, initial: () => T, migrate?: (saved: T) => T) {
+function useStored<T>(
+  key: string,
+  initial: () => T,
+  migrate?: (saved: T) => T,
+  toStored?: (value: T) => T,
+) {
   const [v, set] = useState<T>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('sl-' + key) ?? 'null')
@@ -69,13 +74,23 @@ function useStored<T>(key: string, initial: () => T, migrate?: (saved: T) => T) 
   })
   useEffect(() => {
     try {
-      localStorage.setItem('sl-' + key, JSON.stringify(v))
+      localStorage.setItem('sl-' + key, JSON.stringify(toStored ? toStored(v) : v))
     } catch {
       window.dispatchEvent(new Event('storage-full'))
     }
-  }, [key, v])
+  }, [key, v, toStored])
   return [v, set] as const
 }
+
+// Older saves include the entire published catalog. Keep only imports, variants and edits.
+function personalCharts(charts: Chart[]) {
+  const catalog = new Map(defaults.map((chart) => [chart.id, chart]))
+  return charts.filter((chart) => {
+    const original = catalog.get(chart.id)
+    return !original || (original !== chart && JSON.stringify(original) !== JSON.stringify(chart))
+  })
+}
+
 function App() {
   const [charts, setCharts] = useStored<Chart[]>(
     'charts',
@@ -92,6 +107,7 @@ function App() {
         ...personal.filter((a) => !ids.has(a.id)),
       ]
     },
+    personalCharts,
   )
   const [active, setActive] = useStored('active', () => defaults[0].id)
   const c = charts.find((a) => a.id === active) ?? charts[0]

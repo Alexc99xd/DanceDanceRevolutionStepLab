@@ -70,6 +70,7 @@ async function checkField(down = false) {
 }
 try {
   await page.goto('http://127.0.0.1:4173/ddr/', { waitUntil: 'networkidle' })
+  assert.equal(await page.evaluate(() => localStorage.getItem('sl-charts')), '[]')
   assert.equal(await page.title(), 'StepLab · DDR footwork trainer')
   await checkNotes()
   assert.ok((await checkField()) >= 570)
@@ -262,6 +263,8 @@ try {
   await go('Hard 9')
   await go('Open chart')
   await page.getByLabel('Mine · Avoid Left').first().waitFor()
+  assert.equal(await page.locator('h1').innerText(), 'Mine test')
+  await page.reload({ waitUntil: 'networkidle' })
   assert.equal(await page.locator('h1').innerText(), 'Mine test')
   if (fs.existsSync(base)) {
     await go('Import chart')
