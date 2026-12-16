@@ -163,35 +163,8 @@ const Platform = memo(function Platform() {
             )}
             {lane < 0 && (
               <svg x="1.5" y="1.5" width="97" height="97" viewBox="157 157 686 686">
-                <rect
-                  x="157"
-                  y="157"
-                  width="686"
-                  height="686"
-                  fill="#adadad"
-                  stroke="white"
-                  strokeWidth="3"
-                />
-                {[
-                  [204, 204],
-                  [796, 204],
-                  [204, 796],
-                  [796, 796],
-                  [204, 270],
-                  [730, 204],
-                  [270, 796],
-                  [796, 730],
-                ].map(([x, y], i) => (
-                  <circle
-                    key={i}
-                    cx={x}
-                    cy={y}
-                    r={i < 4 ? 14 : 7}
-                    fill="#090909"
-                    stroke="white"
-                    strokeWidth="1.5"
-                  />
-                ))}
+                <rect width="1000" height="1000" fill="#101014" />
+                <image href="./1012347_Back.png" width="1000" height="1000" />
               </svg>
             )}
             {lane >= 0 &&

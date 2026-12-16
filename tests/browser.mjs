@@ -97,6 +97,7 @@ try {
       )
     })
   }
+  assert.equal(await page.locator('.pad image[href="./1012347_Back.png"]').count(), 5)
   await snap('practice')
   await go('Scoring')
   assert.equal(await page.locator('.scoring tbody tr').count(), 5)
@@ -106,6 +107,7 @@ try {
   await page.getByLabel('Player view').selectOption('Bar view')
   await page.getByLabel('Player holding the support bar').waitFor()
   assert.equal(await page.locator('.dancer use[href="#receptor"]').count(), 1)
+  assert.equal(await page.locator('.dancer image[href="./1012347_Back.png"]').count(), 5)
   await snap('bar')
   await page.getByLabel('Scroll speed').selectOption('10')
   assert.ok(Math.abs((await time()) - 14.55) < 0.001)
