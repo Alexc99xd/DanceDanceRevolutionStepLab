@@ -593,7 +593,7 @@ function App() {
         <footer>
           <span>StepLab</span>
           <a href="https://ko-fi.com/alexc99xd" target="_blank" rel="noopener noreferrer">
-            Support on Ko-fi ↗
+            help me keep the servers up
           </a>
           <a href="https://discord.gg/saBvb4Dnt" target="_blank" rel="noopener noreferrer">
             Discord community ↗
