@@ -426,8 +426,8 @@ function handoffs(c: Chart, time: (b: number) => number, opts: Options) {
   for (const h of notes) {
     if (!h.end) continue
     const run = notes.filter((n) => n.beat > h.beat && n.beat < h.end!)
-    // Trade a vertical hold on the second note of each rapid repeated pair.
-    // The scored arrow and the other foot's takeover happen together.
+    // The holding foot plays the second tap. The other foot takes over
+    // one subdivision later if there's room before the next tap or tail.
     const beta = technique(c.strategies?.[Math.floor(h.beat / 4)] ?? opts.strategy) === 'Strat (Beta)'
     const quick = (i: number) =>
       i > 0 && i < run.length && time(run[i].beat) - time(run[i - 1].beat) < 0.14
@@ -435,22 +435,28 @@ function handoffs(c: Chart, time: (b: number) => number, opts: Options) {
       beta &&
       run.length >= 4 &&
       run.every((n) => !n.foot && !n.end && n.lane === run[0].lane && n.lane < 4 && n.lane !== h.lane)
-        ? run.filter((_, i) => quick(i) && !quick(i - 1) && !quick(i + 1))
+        ? run.flatMap((n, i) => {
+            if (!quick(i) || quick(i - 1) || quick(i + 1)) return []
+            const beat = snap(n.beat + (n.beat - run[i - 1].beat))
+            const next = run[i + 1]?.beat ?? h.end!
+            return [{ release: n.beat, beat: beat > n.beat && beat < next ? beat : n.beat }]
+          })
         : []
     if (h.switches !== undefined || pairs.length >= 2) {
-      const times = h.switches ?? pairs.map((n) => n.beat)
+      const trades = h.switches?.map((beat) => ({ beat, release: beat })) ?? pairs
+      const times = trades.map((trade) => trade.beat)
       if (times.length) {
         let active = h
         h.switches = times
         h.foot ??= h.lane < 2 ? 'L' : 'R'
-        for (const beat of times) {
+        for (const { beat, release } of trades) {
           if (
             beat <= active.beat ||
             beat >= h.end ||
             notes.some((n) => n.lane === h.lane && n.beat === beat)
           )
             continue
-          active.release = beat
+          active.release = release
           active = {
             beat,
             lane: h.lane,

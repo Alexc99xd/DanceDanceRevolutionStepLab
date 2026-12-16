@@ -940,7 +940,7 @@ test('short side pairs use their own limit and support both crossing paths', () 
     assert.equal(decodeGuide(encodeGuide(pair, fast, rows)).notes[1].crossing, crossing)
   }
 })
-test('Strat trades Bi hold on the second tap and the editor can move or remove handoffs', () => {
+test('Strat trades Bi hold after each pair and the editor can move or remove handoffs', () => {
   const c = phrase('UDDDDDDDD', 169)
   c.notes[0].end = 3
   c.notes.forEach((n, i) => (n.beat = [0, 0.5, 0.75, 1.25, 1.5, 2, 2.25, 2.75, 3][i]))
@@ -948,7 +948,8 @@ test('Strat trades Bi hold on the second tap and the editor can move or remove h
   const swaps = (rows: ReturnType<typeof solve>) =>
     rows.filter((r) => r.tags.includes('Footswitch freeze')).map((r) => r.beat)
   const rows = solve(c, opts)
-  assert.deepEqual(swaps(rows), [0.75, 1.5, 2.25])
+  assert.deepEqual(swaps(rows), [1, 1.75, 2.5])
+  assert.deepEqual(rows.flatMap((r) => r.hits.flatMap((h) => h.release ?? [])), [0.75, 1.5, 2.25])
   assert.equal(
     rows.flatMap((r) => r.hits.filter((h) => !h.cue).map((h) => h.foot)).join(''),
     'RLRRLLRRL',

@@ -22,7 +22,7 @@ Use Node.js 22 and npm. On Windows, double-click **Start StepLab.cmd**. It insta
 - **Balanced** uses the double-step threshold to choose shortcuts at lower speeds.
 - **Least technical** favors simpler turns and fewer switches while avoiding costly fast double steps. Existing Double step preferences map here.
 - **Preserve stamina** favors short travel, fewer jumps and less twisting. With **Allow brackets** enabled, it can press two adjacent panels simultaneously using the heel and toe of one foot. Bracketing can trade accuracy for energy savings.
-- **Strat (Beta)** tries more switches on repeated taps. For rapid pairs under a hold, it can hand over the freeze on the second tap of each pair, as in び (Bi) Challenge 18.
+- **Strat (Beta)** tries more switches on repeated taps. For rapid pairs under a hold, it can hand over the freeze on the open subdivision after each pair, as in び (Bi) Challenge 18.
 
 **Footwork settings → Options** groups foot labels, ghost steps, brackets and a Left/Right footswitch slider. The default of 340 eighth-note BPM puts two sixteenths at Bi’s 169 BPM just below the threshold. Raise it to repeat with one foot more often or lower it to switch sooner. Up and Down are easier to share. Fast runs of eight or more taps on one panel alternate in every turn unless blocked by holds or manual locks. Brackets are off by default except when three or more panels need pressure at once.
 
