@@ -211,6 +211,8 @@ function Lights({ poses }: { poses: Pose[] }) {
   )
 }
 
+const shoeScale = 0.96
+
 function Shoe({ foot, p }: { foot: Foot; p: Pose }) {
   const outline =
     'M3 -49C-11 -49 -22 -36 -22 -15C-22 -2 -16 8 -16 21C-17 40 -14 48 0 48C13 48 18 40 16 26C14 15 12 11 16 0C24 -24 21 -49 3 -49Z'
@@ -218,7 +220,7 @@ function Shoe({ foot, p }: { foot: Foot; p: Pose }) {
     x = 150 + p.x * 100,
     y = 150 + p.y * 100
   return (
-    <g transform={'translate(' + x + ' ' + y + ') rotate(' + p.angle + ')'}>
+    <g transform={`translate(${x} ${y}) rotate(${p.angle}) scale(${shoeScale})`}>
       <path
         d={outline}
         transform={'translate(1 ' + (3 + 7 * p.lift) + ')'}
@@ -308,7 +310,9 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
             <ellipse cx={ax} cy={279 + 51 * p.y} rx="20" ry="12" fill="#090b23" opacity=".55" />
             <path d={leg} stroke="#0b0c21" strokeWidth="27" fill="none" />
             <path d={leg} stroke={f === 'L' ? '#8092b6' : '#b5b4d9'} strokeWidth="20" fill="none" />
-            <g transform={'translate(' + ax + ' ' + ay + ') scale(.96 .64) rotate(' + p.angle + ')'}>
+            <g
+              transform={`translate(${ax} ${ay}) scale(.96 .64) rotate(${p.angle}) scale(${shoeScale})`}
+            >
               <rect
                 x="-17"
                 y="-43"
