@@ -403,6 +403,7 @@ function BarPlayer({ poses }: { poses: Pose[] }) {
 }
 
 export function Stage({
+  background,
   rows,
   time,
   beat,
@@ -412,6 +413,7 @@ export function Stage({
   time: number
   beat: number
   fun?: boolean
+  background?: string
 }) {
   const [view, setBar] = useState(false)
   const bar = view && !fun
@@ -423,8 +425,8 @@ export function Stage({
       ? 'Spin · ' + (rows[i].spin! < 0 ? '↶' : '↷') + Math.abs(rows[i].spin!) + '°'
       : rows[i]?.shock
         ? 'Shock · Center both feet'
-        : rows[i]?.tags.includes('Freeze-switch')
-          ? 'Freeze-switch · Change feet'
+        : rows[i]?.tags.includes('Footswitch freeze')
+          ? 'Footswitch freeze · Change feet'
           : rows[i]?.tags.includes('Bracket')
             ? 'Bracket · Press both panels'
             : rows[i]?.tags.includes('Ghost step')
@@ -433,7 +435,7 @@ export function Stage({
   const showCue = cue && time - rows[i].time < 0.35
   return (
     <section className="scene">
-      <img className="cabinet" src="./cabinet.png" alt="" />
+      {background && <img className="songBackdrop" alt="" src={background} />}
       {fun ? (
         <div className="viewselect">No bar · Pad view</div>
       ) : (
@@ -648,7 +650,7 @@ export function Highway({
                         strokeWidth="3"
                         paintOrder="stroke"
                       >
-                        {n.cue === 'ghost' ? 'Ghost step' : 'Freeze-switch'}
+                        {n.cue === 'ghost' ? 'Ghost step' : 'Footswitch freeze'}
                       </text>
                     )}
                   </g>

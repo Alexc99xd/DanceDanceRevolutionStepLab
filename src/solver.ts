@@ -166,7 +166,7 @@ function transition(
     const unwind = dt >= 0.65 && ((h.lane === 0 && i === 1) || (h.lane === 3 && i === 0))
     cost += unwind ? 0.05 : h.rehit ? 0.1 : 4.8
   }
-  if (hits.some((h) => h.cue === 'transfer')) tags.push('Freeze-switch')
+  if (hits.some((h) => h.cue === 'transfer')) tags.push('Footswitch freeze')
   let moved = 0
   for (let i = 0; i < 2; i++) {
     const target = assigned[i]
@@ -247,7 +247,7 @@ function transition(
       cost += approach > dt * 1.45 && dt < 0.2 && prev.previous?.last !== -1 ? -0.55 : 0.95
     }
   }
-  if (last === 2 && !bracket && !tags.includes('Freeze-switch')) {
+  if (last === 2 && !bracket && !tags.includes('Footswitch freeze')) {
     tags.push('Jump')
     if (save) cost += 1.1 + 1.6 * rush
   }
@@ -260,7 +260,7 @@ function transition(
   const twist = Math.abs(turn - old)
   // A signed turn going through the back of the pad cannot be solved by
   // rotating the hips further while gripping the bar. Reset the free foot.
-  if (spin == null && twist > 180 && !(dt >= 0.65 && tags.includes('Freeze-switch'))) {
+  if (spin == null && twist > 180 && !(dt >= 0.65 && tags.includes('Footswitch freeze'))) {
     if (last < 2 && !holds.some((h) => h.foot === feetOrder[1 - last])) {
       pos[1 - last] = [5 - last]
       turn = 0
@@ -518,7 +518,7 @@ export const techniqueWeights = {
   Crossunder: 0.75,
   Scoobie: 1.15,
   'Foot switch': 0.55,
-  'Freeze-switch': 0.67,
+  'Footswitch freeze': 0.67,
   Bracket: 0.85,
   Shock: 0,
   Spin: 1.1,
@@ -669,7 +669,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
                 (turn ? 1.5 * speedScale : 0) +
                 3.1 * twist),
         )
-    const follow = tag('Freeze-switch')
+    const follow = tag('Footswitch freeze')
       ? clamp((0.25 - (rows[index + 1]?.time ?? Infinity) + row.time) / 0.15, 0, 1)
       : 0
     const quickSwitch = tag('Foot switch') && !rest ? 0.6 * clamp((0.25 - dt) / 0.15, 0, 1) : 0
@@ -884,7 +884,7 @@ export function solve(c: Chart, opts = defaultOptions) {
       h.end! <= next.beat ||
       next.time - r.time < 0.65 ||
       r.hits.length !== 1 ||
-      r.tags.includes('Freeze-switch')
+      r.tags.includes('Footswitch freeze')
     )
       continue
     // Only insert if the solved exit actually uses the natural foot for the freeze.
@@ -894,14 +894,14 @@ export function solve(c: Chart, opts = defaultOptions) {
     const beat = snap(r.beat + Math.min(1, (next.beat - r.beat) / 2))
     h.release = beat
     next.hits = next.hits.filter((n) => n !== swap)
-    next.tags = next.tags.filter((t) => t !== 'Freeze-switch')
+    next.tags = next.tags.filter((t) => t !== 'Footswitch freeze')
     rows.splice(++i, 0, {
       beat,
       time: timer.time(beat),
       hits: [{ ...swap, beat }],
       pos: h.lane === 0 ? [[0], [5]] : [[4], [3]],
       turn: 0,
-      tags: ['Freeze-switch'],
+      tags: ['Footswitch freeze'],
       effort: 1,
       travel: [0, 0],
     })

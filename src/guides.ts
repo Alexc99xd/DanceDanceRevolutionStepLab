@@ -22,6 +22,7 @@ export function encodeGuide(c: Chart, opts: Options, rows: Row[]) {
     artist: c.artist,
     level: c.level,
     bpm: c.bpm,
+    offset: c.offset,
     first: c.first,
     events: c.events,
     mines: c.mines,
@@ -53,6 +54,7 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
       d.title.trim() &&
       num(d.first) &&
       Number.isInteger(d.first) &&
+      (d.offset === undefined || num(d.offset, -9999)) &&
       num(d.bpm, 0.01) &&
       turns.includes(d.turn),
   )
@@ -147,6 +149,7 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
     level: d.level,
     first: d.first,
     bpm: d.bpm,
+    offset: d.offset,
     notes,
     events,
     strategies: local,

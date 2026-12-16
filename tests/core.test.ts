@@ -1,3 +1,6 @@
+import { zipSync, strToU8 } from 'fflate'
+import { readPack } from '../src/pack'
+import { suggestions, restoreCards } from '../src/review'
 import { parseSM } from '../src/simfile'
 import { encodeGuide, decodeGuide } from '../src/guides'
 import { scoobieFor, thresholdFor, restoreOptions, turned, turns } from '../src/chart'
@@ -396,7 +399,7 @@ test('Cosy releases the crossed right foot during the break before the vertical 
   const c = charts.find((c) => c.id === '5665')! as Chart
   const rows = solve(c)
   const r = rows.find((r) => r.beat === 156)!
-  assert.ok(r.tags.includes('Freeze-switch'))
+  assert.ok(r.tags.includes('Footswitch freeze'))
   assert.equal(r.hits[0].foot, 'L')
   assert.equal(r.hits[0].lane, 0)
   assert.ok(rows.filter((r) => r.beat >= 156 && r.beat < 171).every((r) => r.pos[0][0] === 0))
@@ -827,4 +830,62 @@ test('Scoobie sliders only affect recognized runs and round-trip in seeds', () =
     const regular = phrase('LDUR', 200)
     assert.deepEqual(solve(regular, linked), solve(regular, unlocked))
   }
+})
+
+test('Review suggestions follow technical passages across measures, not basic jumps', () => {
+  const c = charts.find((c) => c.title === 'AFRONOVA') as Chart
+  const deck = suggestions(c, solve(c))
+  assert.ok(
+    deck.some((a) => a.start <= (19 - c.first) * 4 && a.end > (19 - c.first) * 4 && a.end - a.start > 4),
+  )
+  for (const a of deck) {
+    assert.equal(a.start % 4, 0)
+    assert.ok(a.end - a.start <= 16)
+    assert.ok(!deck.some((b) => b !== a && b.start < a.end && b.end > a.start))
+  }
+  const easy = phrase('LLLL', 90)
+  easy.notes.push(...easy.notes.map((n) => ({ ...n, lane: 3 })))
+  assert.deepEqual(suggestions(easy, solve(easy)), [])
+  const saved = { chart: c.id, id: '12345', start: 0, end: 8, name: 'My practice' }
+  assert.deepEqual(
+    restoreCards([{ ...saved, id: c.id + ':Jump' }, saved]).map((a) => a.id),
+    ['12345'],
+  )
+})
+
+test('SSC timing and media are scoped to their difficulty and ZIP folder', async () => {
+  const grid = '#NOTEDATA:;#STEPSTYPE:dance-single;#DIFFICULTY:Hard;'
+  const ssc =
+    '#TITLE:Pack;#BPMS:0=120;#MUSIC:track.ogg;#JACKET:j.png;#BACKGROUND:bg.png;' +
+    grid +
+    '#NOTES:0100 1000;' +
+    grid +
+    '#OFFSET:-1.216;#BPMS:0=180,2=90;#STOPS:1=0.5;#NOTES:2000 0100 3000 00M1;'
+  const zip = zipSync({
+    'A/One.scc': strToU8(ssc),
+    'A/Track.ogg': strToU8('one'),
+    'A/j.png': strToU8('cover'),
+    'A/bg.png': strToU8('stage'),
+    'B/Two.ssc': strToU8(ssc),
+    'B/track.ogg': strToU8('two'),
+  })
+  const songs = await readPack([Object.assign(new Blob([zip]), { name: 'songs.zip' }) as File])
+  assert.equal(songs.length, 2)
+  const [first, second] = songs[0].choices
+  assert.equal(first.read().bpm, 120)
+  assert.equal(first.read().events.length, 0)
+  const c = second.read()
+  assert.equal(c.bpm, 180)
+  assert.deepEqual(c.events, [
+    { beat: 1, stop: 0.5 },
+    { beat: 2, bpm: 90 },
+  ])
+  assert.equal(c.notes[0].end, 2)
+  assert.equal(c.mines?.[0].beat, 3)
+  assert.equal(decodeGuide(encodeGuide(c, defaultOptions, solve(c, defaultOptions))).offset, -1.216)
+  const media = songs[0].assets(second)
+  assert.equal(await media.music?.text(), 'one')
+  assert.equal(await media.cover?.text(), 'cover')
+  assert.equal(await media.background?.text(), 'stage')
+  assert.equal(await songs[1].assets(songs[1].choices[0]).music?.text(), 'two')
 })

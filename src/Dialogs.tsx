@@ -1,4 +1,4 @@
-import { parseSM } from './simfile'
+import { readPack, type PackSong, type Media } from './pack'
 import { encodeGuide, decodeGuide, discord } from './guides'
 import type { Row } from './solver'
 import { ArrowIcon } from './Notes'
@@ -61,24 +61,32 @@ export function Modal({
   )
 }
 
-export function Import({ close, ready }: { close: () => void; ready: (c: Chart) => void }) {
+export function Import({
+  close,
+  ready,
+}: {
+  close: () => void
+  ready: (c: Chart, media?: Media) => void
+}) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
-  const [sim, setSim] = useState<ReturnType<typeof parseSM>>()
-  async function upload(file?: File) {
-    if (!file || busy) return
+  const [songs, setSongs] = useState<PackSong[]>([])
+  const [selected, select] = useState(0)
+  const sim = songs[selected]
+  async function upload(input: FileList | null) {
+    const files = Array.from(input ?? [])
+    if (!files.length || busy) return
     setBusy(true)
     setError('')
     try {
-      setSim(undefined)
-      if (/\.sm$/i.test(file.name)) {
-        if (file.size > 8 * 1024 * 1024) throw Error('Choose a .sm file under 8 MB.')
-        const parsed = parseSM(await file.text(), file.name)
-        setSim(parsed)
+      setSongs([])
+      select(0)
+      if (files.some((file) => /\.(sm|ssc|scc|zip)$/i.test(file.name))) {
+        setSongs(await readPack(files))
         setBusy(false)
         return
       }
-      const c = await readFile(file)
+      const c = await readFile(files[0])
       ready(c)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to open that chart.')
@@ -87,37 +95,66 @@ export function Import({ close, ready }: { close: () => void; ready: (c: Chart) 
   }
   return (
     <Modal title="Import chart" close={close}>
-      <p>
-        Choose a StepMania <strong>.sm</strong> file for Singles charts with timing, or a Ghoststep or
-        3icecream image.
-      </p>
+      <p>Choose a four-panel Singles chart. For the best results, include the song files.</p>
+      <ol className="formats">
+        <li>
+          <strong>ZIP pack · Recommended</strong> — chart timing, music and artwork when included.
+        </li>
+        <li>
+          <strong>SM or SSC</strong> — exact note rows and timing. Select matching audio and images with
+          the chart to include them.
+        </li>
+        <li>
+          <strong>Ghoststep</strong> — reads printed BPM changes and estimates holds. No audio.
+        </li>
+        <li>
+          <strong>3icecream</strong> — enter BPM manually. Short holds can be missed. No audio.
+        </li>
+      </ol>
       <label
         className="drop"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault()
-          upload(e.dataTransfer.files[0])
+          upload(e.dataTransfer.files)
         }}
       >
         <FileImage size={38} />
-        <strong>{busy ? 'Reading arrows…' : 'Drop a .sm file or chart image here'}</strong>
-        <span>Four panels · .sm, PNG, JPEG or WebP</span>
+        <strong>{busy ? 'Reading arrows…' : 'Drop a pack, simfile or chart image here'}</strong>
+        <span>ZIP · SM · SSC · SCC · PNG · JPEG · WebP</span>
         <span className="button primary">
           <Upload /> Choose file
         </span>
         <input
           disabled={busy}
-          aria-label="Chart image or .sm file"
+          multiple
+          aria-label="Chart, pack or song files"
           type="file"
-          accept=".sm,image/png,image/jpeg,image/webp"
+          accept=".zip,.sm,.ssc,.scc,.ogg,.opus,.flac,.mp3,.wav,.m4a,image/png,image/jpeg,image/webp"
           onChange={(e) => {
-            upload(e.target.files?.[0])
+            upload(e.target.files)
             e.target.value = ''
           }}
         />
       </label>
       {sim && (
         <section>
+          {songs.length > 1 && (
+            <select
+              aria-label="Song in pack"
+              value={selected}
+              onChange={(e) => {
+                select(+e.target.value)
+                setError('')
+              }}
+            >
+              {songs.map((s, i) => (
+                <option key={i} value={i}>
+                  {s.title} · {s.filename}
+                </option>
+              ))}
+            </select>
+          )}
           <h3>{sim.title} · Singles</h3>
           <div style={{ display: 'grid', gap: 6 }}>
             {sim.choices.map((choice, i) => (
@@ -125,13 +162,17 @@ export function Import({ close, ready }: { close: () => void; ready: (c: Chart) 
                 key={i}
                 onClick={() => {
                   try {
-                    ready(choice.read())
+                    const chart = choice.read()
+                    const assets = sim.assets(choice)
+                    if (assets.music || assets.cover || assets.background) chart.mediaId = chart.id
+                    ready(chart, chart.mediaId ? assets : undefined)
                   } catch (e) {
                     setError((e as Error).message)
                   }
                 }}
               >
                 {choice.label}
+                {sim.assets(choice).music ? ' · Audio' : ''}
               </button>
             ))}
           </div>
@@ -213,6 +254,20 @@ export function TimingForm({
           {c.source} · {countRows(c.notes)} steps · {c.notes.filter((n) => n.end).length} holds
           {!!c.mines?.length && <> · {c.mines.length} mines</>}
         </p>
+        {c.offset !== undefined && (
+          <label>
+            Music offset (seconds)
+            <input
+              type="number"
+              required
+              step="any"
+              min="-9999"
+              max="9999"
+              defaultValue={c.offset}
+              onChange={(e) => set({ ...c, offset: +e.target.value })}
+            />
+          </label>
+        )}
         {c.warnings?.map((w) => (
           <div className="warning" key={w}>
             <TriangleAlert size={17} />
@@ -509,27 +564,12 @@ export function Settings({
         <label>
           <input
             type="checkbox"
-            checked={!!o.fun}
-            onChange={(e) => set({ ...o, fun: e.target.checked })}
-          />
-          Fun play · No bar
-        </label>
-        <p>Show 360° spins on circular runs in Pad view. Try smooooch・∀・ around measure 77.</p>
-      </div>
-      <div className="setting">
-        <label>
-          <input
-            type="checkbox"
             checked={o.brackets}
             onChange={(e) => set({ ...o, brackets: e.target.checked })}
           />
           Allow brackets
         </label>
         <p>Press two adjacent panels at the same time with the heel and toe of one foot.</p>
-      </div>
-      <div className="setting">
-        <strong>Freeze-switches · Always allowed</strong>
-        <p>A mint cue shows when the other foot takes over a hold. Check release timing on your pad.</p>
       </div>
       <div className="setting">
         <label>
@@ -594,8 +634,8 @@ export function Help({ close }: { close: () => void }) {
         short freeze arrows on one panel are a cue to switch feet.
       </p>
       <p>
-        <strong>Freeze-switch</strong> means release a hold and press it with the other foot at the mint
-        marker. A purple <strong>ghost step</strong> is an optional rhythm tap. A cyan{' '}
+        <strong>Footswitch freeze</strong> means release a hold and press it with the other foot at the
+        mint marker. A purple <strong>ghost step</strong> is an optional rhythm tap. A red ×{' '}
         <strong>mine</strong> means keep both feet off just the marked panel. A <strong>shock</strong>{' '}
         means clear all four arrows. Move both feet to the center until it passes.
       </p>
@@ -611,8 +651,8 @@ export function Help({ close }: { close: () => void }) {
         returns to the start. Use Loop to repeat a section, or save it to Review deck.
       </p>
       <p className="small">
-        Charts contain no recording. The sound button plays a synthesized tap for each row. All charts
-        and reviews are stored in this browser.
+        Song audio and art stay in this browser. The step sound button toggles synthesized taps
+        separately.
       </p>
     </Modal>
   )

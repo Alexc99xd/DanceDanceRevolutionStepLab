@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { Chart, Foot, dirs, feet, measure, quant, clock } from './chart'
 import { Hit, Row } from './solver'
 
@@ -173,23 +173,50 @@ export function ShockStrip({ width = 338 }: { width?: number }) {
 
 // A proportional four-lane strip. The head and label stay on the same beat,
 // including jumps. Crop hold bodies at both ends of the review range.
+export function ReviewFoot({ foot, lane, size }: { foot: Foot; lane: number; size: number }) {
+  return (
+    <g transform={'translate(' + (lane < 2 ? -size : size) + (size < 10 ? ' 6)' : ' 0)')}>
+      <circle r="5.8" stroke="#10111b" fill={feet[foot]} />
+      <text fontSize="8.5" fontWeight="900" textAnchor="middle" fill="#090916" y="3">
+        {foot}
+      </text>
+    </g>
+  )
+}
+
 export function TimingChart({
   c,
   rows,
   start,
   end,
   reveal,
+  reverse,
+  focus,
 }: {
   c: Chart
   rows: Row[]
   start: number
   end: number
+  reverse: boolean
+  focus: number
   reveal: boolean
 }) {
   const timer = clock(c),
     p = 84
-  const y = (b: number) => 24 + (b - start) * p
-  const height = y(end) + 14
+  const height = 48 + (end - start) * p
+  const y = (b: number) => 24 + (reverse ? end - b : b - start) * p
+  const strip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = strip.current!
+    const position = () => {
+      const from = ((focus - start) * p * el.scrollHeight) / height
+      el.scrollTop = reverse ? el.scrollHeight - el.clientHeight - from : from
+    }
+    position()
+    const resize = new ResizeObserver(position)
+    resize.observe(el)
+    return () => resize.disconnect()
+  }, [focus, reverse, start, height])
   const startBpm = timer.at(timer.time(start)).bpm
   const displayed = rows.filter(
     (r) => r.beat < end && (r.beat >= start || r.hits.some((n) => n.end && n.end > start)),
@@ -200,7 +227,7 @@ export function TimingChart({
       <div>
         {startBpm} BPM · {+(timer.time(end) - timer.time(start)).toFixed(2)} s
       </div>
-      <div className="strip">
+      <div className="strip" ref={strip}>
         <svg
           width="240"
           height={height}
@@ -242,7 +269,7 @@ export function TimingChart({
                 <rect
                   key={h.beat + ':' + h.lane}
                   x={54 + 39 * h.lane}
-                  y={y(Math.max(h.beat, start))}
+                  y={y(reverse ? Math.min(end, h.end) : Math.max(h.beat, start))}
                   width="15"
                   height={Math.max(0, (Math.min(end, h.end) - Math.max(start, h.beat)) * p)}
                   rx="5"
@@ -270,13 +297,8 @@ export function TimingChart({
                 key={h.beat + ':' + h.lane}
                 transform={'translate(' + (61.5 + h.lane * 39) + ' ' + y(h.beat) + ')'}
               >
-                <NoteMark
-                  lane={h.lane}
-                  beat={h.beat}
-                  cue={h.cue}
-                  size={24}
-                  foot={reveal ? h.foot : undefined}
-                />
+                <NoteMark lane={h.lane} beat={h.beat} cue={h.cue} size={24} />
+                {reveal && <ReviewFoot foot={h.foot} lane={h.lane} size={15} />}
               </g>
             ))}
         </svg>

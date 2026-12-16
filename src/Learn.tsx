@@ -1,5 +1,5 @@
 import { ArrowIcon, TimingChart } from './Notes'
-import { useState, useEffect } from 'react'
+import { useState, useMemo, useRef, useLayoutEffect } from 'react'
 import {
   BookmarkPlus,
   ChevronLeft,
@@ -15,10 +15,65 @@ import {
 } from 'lucide-react'
 import { Chart, Note, measure, totalBeats, feet, dirs, snap, clamp, sorted } from './chart'
 import { Row, entryRisk } from './solver'
-import { Range, sectionInfo, hint } from './Practice'
+import { Range, sectionInfo, hint, MeasureStrip } from './Practice'
 import { Modal, Techniques } from './Dialogs'
 
-export type Card = Range & { chart: string; id: string; name: string; due: number; interval: number }
+import { suggestions, type Card } from './review'
+
+function MeasureWindow({
+  c,
+  rows,
+  reverse,
+  first,
+  last,
+  active,
+  select,
+  labels = false,
+}: {
+  c: Chart
+  rows: Row[]
+  reverse: boolean
+  first: number
+  last: number
+  active: number
+  select: (m: number) => void
+  labels?: boolean
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = ref.current!
+    const button = box.querySelector<HTMLElement>('.active')
+    if (button)
+      box.scrollLeft +=
+        button.getBoundingClientRect().left -
+        box.getBoundingClientRect().left -
+        (box.clientWidth - button.offsetWidth) / 2
+  }, [active, first])
+  return (
+    <div className="measureWindow">
+      <div className="readGuide">
+        <strong>{reverse ? 'Downscroll' : 'Upscroll'}</strong> · Read each measure{' '}
+        {reverse ? 'bottom to top' : 'top to bottom'}, then move right. Arrows on the same line land
+        together.
+      </div>
+      <div ref={ref} className="mini vertical">
+        {Array.from({ length: last - first + 1 }, (_, i) => first + i).map((m) => (
+          <button
+            key={m}
+            className={m === active ? 'active' : ''}
+            aria-pressed={m === active}
+            aria-label={'View measure ' + m}
+            onClick={() => select(m)}
+          >
+            <span>{m}</span>
+            <MeasureStrip rows={rows} j={m - c.first} reverse={reverse} labels={labels} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function RangeDialog({
   c,
   rows,
@@ -114,6 +169,7 @@ export function RangeDialog({
 }
 
 export function Editor({
+  reverse,
   c,
   rows,
   m,
@@ -125,6 +181,7 @@ export function Editor({
 }: {
   c: Chart
   rows: Row[]
+  reverse: boolean
   m: number
   update: (c: Chart) => void
   seek: (b: number) => void
@@ -187,6 +244,15 @@ export function Editor({
             ? tag + ' · peak effort ' + effort + '/10 · ' + hint[tag]
             : 'No notes here yet.'}
         </p>
+        <MeasureWindow
+          c={c}
+          rows={rows}
+          reverse={reverse}
+          active={m}
+          first={Math.max(c.first, m - 3)}
+          last={Math.min(last, m + 4)}
+          select={(v) => seek((v - c.first) * 4)}
+        />
         <div className="localstrategy">
           <strong>Preferred techniques for this measure</strong>
           <Techniques
@@ -266,7 +332,7 @@ export function Editor({
                         <span style={{ gridColumn: '4 / 7' }}>
                           {h.cue === 'ghost'
                             ? 'Ghost step · Optional'
-                            : 'Freeze-switch · Take over the hold'}
+                            : 'Footswitch freeze · Take over the hold'}
                         </span>
                       </div>
                     )
@@ -329,7 +395,7 @@ export function Editor({
                               checked={!!n.rehit}
                               onChange={(e) => edit(n, { rehit: e.target.checked })}
                             />
-                            Switch feet
+                            Footswitch freeze
                           </label>
                         )}
                       </div>
@@ -406,56 +472,8 @@ export function Editor({
   )
 }
 
-export function suggestions(c: Chart, rows: Row[]) {
-  const list: Card[] = []
-  for (let i = 0; i < rows.length - 5 && list.length < 2; i++) {
-    const run = rows.slice(i, i + 6)
-    if (entryRisk(run)) {
-      const start = run[0].beat
-      list.push({
-        chart: c.id,
-        id: c.id + ':entry' + i,
-        name: 'Entry foot · M' + measure(c, start),
-        start,
-        end: rows[i + 6]?.beat ?? totalBeats(c),
-        due: 0,
-        interval: 0,
-      })
-      i += 16
-    }
-  }
-  const entryCount = list.length
-  for (const tag of [
-    'Shock',
-    'Freeze-switch',
-    'Foot switch',
-    'Crossunder',
-    'Scoobie',
-    'Crossover',
-    'Double step',
-    'Jump',
-    'Hold',
-  ]) {
-    const hit = rows.find(
-      (r) =>
-        r.tags.includes(tag) && !list.slice(entryCount).some((l) => r.beat >= l.start && r.beat < l.end),
-    )
-    if (!hit) continue
-    const start = clamp(Math.floor((hit.beat - 1) / 4) * 4, 0, totalBeats(c) - 4)
-    list.push({
-      chart: c.id,
-      id: c.id + ':' + tag,
-      name: tag + ' · M' + measure(c, start),
-      start,
-      end: Math.min(start + 8, totalBeats(c)),
-      due: 0,
-      interval: 0,
-    })
-    if (list.length >= entryCount + 3) break
-  }
-  return list
-}
 export function Deck({
+  reverse,
   c,
   rows,
   cards,
@@ -464,72 +482,51 @@ export function Deck({
 }: {
   c: Chart
   rows: Row[]
+  reverse: boolean
   cards: Card[]
   setCards: (a: Card[]) => void
   watch: (range: Range) => void
 }) {
   const [selected, setSelected] = useState(''),
     [show, setShow] = useState(false)
-  const list = cards.filter((a) => a.chart === c.id).sort((a, b) => a.due - b.due)
-  const [, refresh] = useState(0)
-  const now = Date.now(),
-    due = list.filter((a) => a.due <= now)
-  const nextDue = list.find((a) => a.due > now)?.due
-  useEffect(() => {
-    if (!nextDue) return
-    const id = setTimeout(() => refresh((n) => n + 1), clamp(nextDue - Date.now() + 50, 50, 86400000))
-    return () => clearTimeout(id)
-  }, [nextDue, now])
-  const card = list.find((a) => a.id === selected) ?? due[0]
+  const [focus, setFocus] = useState<number>()
+  const suggested = useMemo(() => suggestions(c, rows), [c, rows])
+  const local = cards.filter((a) => a.chart === c.id)
+  const list = [
+    ...suggested.filter((a) => !local.some((b) => b.id === a.id)),
+    ...local.filter((a) => !a.hidden),
+  ]
+  const card = list.find((a) => a.id === selected) ?? list[0]
   const info = card && sectionInfo(rows, card.start, card.end)
   const answer = info?.section.find((r) => r.hits.some((h) => !h.cue))?.hits.filter((h) => !h.cue)
   const risk = info && entryRisk(info.section)
-  const grade = (interval: number) => {
-    setCards(
-      cards.map((a) =>
-        a.id === card.id ? { ...card, due: Date.now() + interval * 86400000, interval } : a,
-      ),
-    )
-    setShow(false)
-    setSelected('')
-  }
   function pick(id: string) {
     setShow(false)
     setSelected(id)
+    setFocus(undefined)
   }
-  const days = Math.max(1, Math.round((card?.interval || 0) * 2.5))
+  const index = list.indexOf(card)
   return (
     <div className="editgrid deck">
       <section className="card">
         <h2>Review deck</h2>
-        <p>
-          {due.length} due · {list.length} cards for this chart
-        </p>
+        <p>Technical passages and saved cards · {list.length}</p>
         {list.map((a) => (
           <button
             key={a.id}
             className={'deckitem ' + (card?.id === a.id ? 'selected' : '')}
             onClick={() => pick(a.id)}
           >
-            {a.name}
+            {a.focus ?? a.name}
             <small>
-              {a.due <= now
-                ? 'Due now'
-                : new Date(a.due).toLocaleString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
+              {a.focus ? 'Suggested' : 'Saved'} · M{measure(c, a.start)}
+              {a.end - a.start > 4 ? '–' + measure(c, a.end - 0.01) : ''}
             </small>
           </button>
         ))}
         <button
           onClick={() => {
-            setCards([
-              ...cards.filter((a) => a.chart !== c.id || !a.id.startsWith(c.id + ':')),
-              ...suggestions(c, rows),
-            ])
+            setCards(cards.filter((a) => a.chart !== c.id || !a.hidden))
             pick('')
           }}
         >
@@ -545,7 +542,11 @@ export function Deck({
                 className="icon"
                 aria-label="Delete review card"
                 onClick={() => {
-                  setCards(cards.filter((a) => a.id !== card.id))
+                  setCards(
+                    card.focus
+                      ? [...cards, { ...card, hidden: true }]
+                      : cards.filter((a) => a.id !== card.id),
+                  )
                   pick('')
                 }}
               >
@@ -553,8 +554,10 @@ export function Deck({
               </button>
             </div>
             <p>
-              Measures {measure(c, card.start)}–{measure(c, card.end - 0.01)} · peak effort {info.effort}
-              /10
+              {card.end - card.start > 4
+                ? 'Measures ' + measure(c, card.start) + '–' + measure(c, card.end - 0.01)
+                : 'Measure ' + measure(c, card.start)}{' '}
+              · Peak Technical {Math.max(0, ...info.section.map((r) => r.factors?.Technical ?? 0))}/10
             </p>
             <div className="study">
               <TimingChart
@@ -564,6 +567,8 @@ export function Deck({
                 start={card.start}
                 end={card.end}
                 reveal={show}
+                reverse={reverse}
+                focus={focus ?? card.start}
               />
               <div>
                 <h3>
@@ -571,27 +576,16 @@ export function Deck({
                     ? 'How do you clear the shock and enter?'
                     : 'Which foot starts this pattern?'}
                 </h3>
-                <div className="pattern">
-                  {info.section.map((r) => (
-                    <div key={r.beat}>
-                      {r.mines?.map((l) => <span key={'m' + l}>× Avoid {dirs[l]}</span>)}
-                      {r.shock && (
-                        <span className="electric">
-                          ⚡<small>Shock</small>
-                        </span>
-                      )}
-                      {r.hits.map((h) => (
-                        <span key={h.lane}>
-                          <ArrowIcon lane={h.lane} beat={h.beat} cue={h.cue} size={35} />
-                          {h.cue && <small>{h.cue === 'ghost' ? 'Ghost step' : 'Freeze-switch'}</small>}
-                          <small style={{ color: show ? feet[h.foot] : undefined }}>
-                            {show ? h.foot : '?'}
-                          </small>
-                        </span>
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                <MeasureWindow
+                  c={c}
+                  rows={rows}
+                  reverse={reverse}
+                  first={measure(c, card.start)}
+                  last={measure(c, card.end - 0.01)}
+                  active={measure(c, focus ?? card.start)}
+                  labels={show}
+                  select={(m) => setFocus((m - c.first) * 4)}
+                />
                 {!show ? (
                   <button className="primary" onClick={() => setShow(true)}>
                     <Eye />
@@ -605,7 +599,7 @@ export function Deck({
                           ?.map((h) => (h.foot === 'L' ? 'Left' : 'Right') + ' foot on ' + dirs[h.lane])
                           .join(' + ') || 'Rest'}
                       </strong>{' '}
-                      · {hint[info.tag]}
+                      · {hint[card.focus ?? info.tag]}
                     </p>
                     {!!risk && (
                       <p className="entryTip">
@@ -614,18 +608,19 @@ export function Deck({
                         the run with a double step.
                       </p>
                     )}
-                    <button onClick={() => watch({ start: card.start, end: card.end })}>
-                      <Play />
-                      Practice loop
-                    </button>
-                    <h3>How did it feel?</h3>
                     <div className="line">
-                      <button onClick={() => grade(1 / 1440)}>Again · 1 min</button>
-                      <button onClick={() => grade(1)}>Hard · 1 day</button>
-                      <button className="primary" onClick={() => grade(days)}>
-                        Good · {days}d
+                      <button onClick={() => watch({ start: card.start, end: card.end })}>
+                        <Play />
+                        Practice loop
                       </button>
-                      <button onClick={() => grade(days * 3)}>Easy · {days * 3}d</button>
+                      {list.length > 1 && (
+                        <button
+                          className="primary"
+                          onClick={() => pick(list[(index + 1) % list.length].id)}
+                        >
+                          Next card <ChevronRight />
+                        </button>
+                      )}
                     </div>
                   </>
                 )}
@@ -635,12 +630,8 @@ export function Deck({
         ) : (
           <>
             <Check size={42} />
-            <h2>{list.length ? 'All caught up' : 'No cards yet'}</h2>
-            <p>
-              {list.length
-                ? 'Pick a card to review early.'
-                : 'Choose Save to deck below the replay to add a section.'}
-            </p>
+            <h2>No cards yet</h2>
+            <p>Use Save to deck in Practice or Chart editor to add a section.</p>
           </>
         )}
       </section>

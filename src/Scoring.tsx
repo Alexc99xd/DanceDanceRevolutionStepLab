@@ -126,7 +126,7 @@ export function Scoring({
               Multiply the listed weights by 4. Add 1.6 × rotation on non-jumps. Step-to-jump and
               jump-to-step gaps under 350 ms add 1.2. Repeated jumps add up to 1.5 as the gap shrinks
               from 300 to 150 ms. Foot switches add up to 0.6 as the gap shrinks from 250 to 100 ms.
-              Freeze-switches add up to 1 more as the next gap falls from 250 to 100 ms.
+              Footswitch freezes add up to 1 more as the next gap falls from 250 to 100 ms.
             </p>
             <p>
               Turns add 12% of movement, up to 2.5 for recent turns, and 0.65 for changing turn type.

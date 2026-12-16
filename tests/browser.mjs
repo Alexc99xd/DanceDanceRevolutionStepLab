@@ -165,12 +165,24 @@ try {
   await go('Review deck')
   await go('Reveal route')
   await snap('deck')
-  await go('Hard · 1 day')
+  assert.equal(await page.getByText('How did it feel?').count(), 0)
+  assert.ok(
+    await page
+      .locator('.review .readGuide')
+      .innerText()
+      .then((t) => t.includes('bottom to top')),
+  )
+  assert.ok(await page.locator('.strip').evaluate((el) => el.scrollTop > 0))
+  await go('Next card')
   await page.getByText('Test card').click()
   await go('Reveal route')
   await go('Practice loop')
   await go('Pause')
   await go('Chart editor')
+  assert.equal(await page.locator('.practiceDesk + #chart-editor').count(), 1)
+  await go('View measure 11')
+  await page.getByRole('heading', { name: 'Measure 11', exact: true }).waitFor()
+  await go('View measure 10')
   await page
     .getByRole('group', { name: 'Preferred techniques for this measure' })
     .getByRole('button', { name: 'Least technical' })
@@ -182,6 +194,13 @@ try {
   await go('Undo')
   await go('Replay')
   await go('Footwork settings')
+  assert.equal(
+    await page
+      .locator('dialog')
+      .getByText(/Fun play|Footswitch freeze|Freeze-switch/)
+      .count(),
+    0,
+  )
   const limits = () =>
     page
       .locator('.techOption input[aria-label$="double step threshold"]')
@@ -295,13 +314,13 @@ try {
   await go('Practice')
   await selectChart('smooooch・∀・')
   await go('Footwork settings')
-  await page.getByText('Fun play · No bar').click()
+  assert.equal(await page.getByText('Fun play · No bar').count(), 0)
   await page.getByText('Ghost steps · Beta').click()
   await snap('settings')
   await go('Apply footwork')
   await jumpTo(77)
   await go('Next step')
-  await snap('spin')
+  await snap('ghostSteps')
   assert.equal(await page.locator('footer a').count(), 2)
   await page.getByTitle('Choose chart').click()
   await page.getByLabel('Search songs').fill('endymion')

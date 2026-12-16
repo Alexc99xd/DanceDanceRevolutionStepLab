@@ -1,4 +1,4 @@
-import { NoteMark, ArrowIcon, ShockStrip, MineMark } from './Notes'
+import { NoteMark, ArrowIcon, ShockStrip, MineMark, ReviewFoot } from './Notes'
 import { ThresholdGuide } from './ThresholdGuide'
 import { useEffect, useMemo, useRef, useState, memo } from 'react'
 import {
@@ -41,6 +41,7 @@ import {
 
 export type Range = { start: number; end: number }
 export type Playback = {
+  background?: string
   c: Chart
   rows: Row[]
   time: number
@@ -130,7 +131,7 @@ export function Player(p: Playback) {
   return (
     <div className={'player' + (full ? ' full' : '')} ref={ref}>
       <div className="screens">
-        <Stage fun={p.opts.fun} rows={rows} time={time} beat={beat} />
+        <Stage background={p.background} fun={p.opts.fun} rows={rows} time={time} beat={beat} />
         <div className="laneView">
           <Highway
             c={c}
@@ -274,7 +275,7 @@ export const hint: Record<string, string> = {
   Jump: 'Land both notes together.',
   Bracket: 'Use heel and toe on the two adjacent panels.',
   'Foot switch': 'Change feet on the same panel.',
-  'Freeze-switch': 'Lift off the hold and re-press it with the other foot at each mint cue.',
+  'Footswitch freeze': 'Lift off the hold and re-press it with the other foot at each mint cue.',
   'Ghost step': 'Tap the purple arrow to keep time. This step is optional.',
   Mine: 'Keep both feet off the marked panel. Other panels are still playable.',
   Shock: 'Clear all four arrows. Bring both feet to the center until the shock passes.',
@@ -288,7 +289,7 @@ export function sectionInfo(rows: Row[], start: number, end: number) {
       'Spin',
       'Mine',
       'Shock',
-      'Freeze-switch',
+      'Footswitch freeze',
       'Foot switch',
       'Bracket',
       'Scoobie',
@@ -326,7 +327,7 @@ const Comparisons = memo(function Comparisons({
         'Scoobie',
         'Double step',
         'Jack',
-        'Freeze-switch',
+        'Footswitch freeze',
         'Candle',
         'Jump',
         'Bracket',
@@ -459,16 +460,18 @@ const Comparisons = memo(function Comparisons({
     </div>
   )
 })
-const MeasureStrip = memo(function MeasureStrip({
+export const MeasureStrip = memo(function MeasureStrip({
   rows,
   j,
   reverse,
   joined = false,
+  labels = false,
 }: {
   rows: Row[]
   j: number
   reverse: boolean
   joined?: boolean
+  labels?: boolean
 }) {
   const y = (b: number) => (reverse ? 154 - (b - j * 4) * 35 : 12 + (b - j * 4) * 35)
   const selected = rows.filter(
@@ -525,6 +528,7 @@ const MeasureStrip = memo(function MeasureStrip({
             transform={'translate(' + (13 + 24 * n.lane) + ' ' + y(n.beat) + ')'}
           >
             <NoteMark lane={n.lane} beat={n.beat} cue={n.cue} size={17} />
+            {labels && <ReviewFoot foot={n.foot} lane={n.lane} size={6.5} />}
           </g>
         ))}
     </svg>

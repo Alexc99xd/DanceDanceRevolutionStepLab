@@ -1,33 +1,12 @@
 ﻿import { type Chart, type Note, type Timing, snap } from './chart'
 
-// SM uses one shared timing map and a repeated six-field NOTES tag.
-// Keep individual charts lazy so a broken edit can't hide the other difficulties.
-export function parseSM(text: string, filename = 'Untitled.sm') {
-  const fields = new Map<string, string>()
-  const singles: string[][] = []
-  let skipped = 0
-  const clean = text.replace(/^\uFEFF/, '').replace(/\/\/[^\r\n]*/g, '')
-  for (const match of clean.matchAll(/#([\w]+)\s*:((?:\\[\s\S]|[^;\\])*)\;/g)) {
-    const key = match[1].toUpperCase()
-    const value = match[2].trim()
-    if (key === 'NOTES' || key === 'NOTES2') {
-      const parts = value.split(/(?<!\\):/).map((s) => s.trim())
-      if (parts[0].toLowerCase() === 'dance-single') singles.push(parts)
-      else skipped++
-    } else fields.set(key, value.replace(/\\([:;\\])/g, '$1'))
-  }
-  if (!singles.length) throw Error('No dance-single chart found. StepLab supports four-panel Singles.')
-  if (
-    fields.get('WARPS') ||
-    fields.get('DELAYS') ||
-    fields
-      .get('TIMESIGNATURES')
-      ?.split(',')
-      .some((t) => t.trim() && !/=4=4$/.test(t.trim()))
-  )
-    throw Error('Warps, delays and non-4/4 time signatures are unsupported.')
-  const title = fields.get('TITLE') || fields.get('TITLETRANSLIT') || filename.replace(/\.sm$/i, '')
-  const artist = fields.get('ARTIST') || fields.get('ARTISTTRANSLIT') || ''
+type Fields = Map<string, string>
+
+function timing(fields: Fields) {
+  if (['WARPS', 'DELAYS', 'FAKES'].some((k) => fields.get(k)))
+    throw Error('Warps, delays and fake timing regions are unsupported.')
+  const offset = Number(fields.get('OFFSET') || 0)
+  if (!Number.isFinite(offset) || Math.abs(offset) > 9999) throw Error('Invalid music offset.')
   const events: Timing[] = []
   let bpm = 0
   for (const key of ['BPMS', 'STOPS', 'FREEZES']) {
@@ -45,18 +24,69 @@ export function parseSM(text: string, filename = 'Untitled.sm') {
   if (!bpm) throw Error('Missing starting BPM at beat zero.')
   if (events.length > 500) throw Error('This chart exceeds 500 timing events.')
   events.sort((a, b) => a.beat - b.beat)
+
+  return { bpm, events, offset }
+}
+
+// SSC starts a separate metadata block for each difficulty. SM packs the
+// chart fields and its grid into a single NOTES tag.
+export function parseSM(text: string, filename = 'Untitled.sm') {
+  const song: Fields = new Map()
+  let block: Fields | undefined
+  const singles: { parts: string[]; block?: Fields }[] = []
+  let skipped = 0
+  const clean = text.replace(/^\uFEFF/, '').replace(/\/\/[^\r\n]*/g, '')
+  for (const match of clean.matchAll(/#([\w]+)\s*:((?:\\[\s\S]|[^;\\])*);/g)) {
+    const key = match[1].toUpperCase()
+    const value = match[2].trim()
+    if (key === 'NOTEDATA') {
+      block = new Map()
+      continue
+    }
+    if (key === 'NOTES' || key === 'NOTES2') {
+      const parts = block
+        ? ['STEPSTYPE', 'DESCRIPTION', 'DIFFICULTY', 'METER', 'RADARVALUES']
+            .map((k) => block!.get(k) || '')
+            .concat(value)
+        : value.split(/(?<!\\):/).map((v) => v.trim())
+      if (parts[0].toLowerCase() === 'dance-single') singles.push({ parts, block })
+      else skipped++
+    } else (block ?? song).set(key, value.replace(/\\([:;\\])/g, '$1'))
+  }
+  if (!singles.length) throw Error('No dance-single chart found. StepLab supports four-panel Singles.')
+  const title =
+    song.get('TITLE') || song.get('TITLETRANSLIT') || filename.replace(/\.(sm|ssc|scc)$/i, '')
+  const artist = song.get('ARTIST') || song.get('ARTISTTRANSLIT') || ''
   return {
     title,
     skipped,
-    choices: singles.map(([, author, difficulty, meter, , data], index) => {
+    choices: singles.map(({ parts: [, author, difficulty, meter, , data], block }, index) => {
+      const fields = new Map([...song, ...(block ?? [])])
+      const media = {
+        music: fields.get('MUSIC'),
+        jacket: fields.get('JACKET'),
+        banner: fields.get('BANNER'),
+        background: fields.get('BACKGROUND'),
+      }
       const level = [difficulty, meter].filter(Boolean).join(' ') || 'Edit'
       return {
+        media,
         label: [level, author].filter(Boolean).join(' · '),
         read(): Chart {
+          const { events, bpm, offset } = timing(fields)
           const notes: Note[] = []
           const mines: NonNullable<Chart['mines']> = []
           const holds = new Map<number, Note>()
           const warnings = new Set<string>()
+          if (
+            fields
+              .get('TIMESIGNATURES')
+              ?.split(',')
+              .some((t) => t.trim() && !/=4=4$/.test(t.trim()))
+          )
+            warnings.add(
+              'Time signature changes are shown on the four-beat simfile grid. Note timing is preserved.',
+            )
           if (!data) throw Error('Missing note data.')
           for (const [m, measure] of data.split(',').entries()) {
             const rows = measure.trim().split(/\s+/)
@@ -104,11 +134,12 @@ export function parseSM(text: string, filename = 'Untitled.sm') {
             artist,
             level,
             bpm,
+            offset,
             events,
             first: 1,
             notes,
             mines,
-            source: 'StepMania .sm',
+            source: block ? 'StepMania .ssc' : 'StepMania .sm',
             warnings: [...warnings],
           }
         },

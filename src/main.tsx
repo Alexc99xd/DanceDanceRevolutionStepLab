@@ -1,3 +1,5 @@
+import { mediaStore, type Media } from './pack'
+import { useSongMedia } from './media'
 import { Scoring } from './Scoring'
 import { ChartNoAxesColumn } from 'lucide-react'
 import { decodeGuide, Published, routeKey } from './guides'
@@ -36,7 +38,8 @@ import {
 } from './chart'
 import { current, solve } from './solver'
 import samples from './samples.json'
-import { Card, Deck, Editor, RangeDialog, suggestions } from './Learn'
+import { Deck, Editor, RangeDialog } from './Learn'
+import { type Card, restoreCards } from './review'
 import { Player, Overview, Playback, Range } from './Practice'
 import { Import, TimingForm, Settings, Help, Library } from './Dialogs'
 
@@ -129,28 +132,7 @@ function App() {
     () => (cache?.chart === c && cache.opts === opts ? cache.rows : solve(c, opts)),
     [cache, c, opts],
   )
-  const [cards, setCards] = useStored<Card[]>(
-    'cards',
-    () => charts.flatMap((a) => suggestions(a, solve(a, opts))),
-    (saved) => [
-      ...saved.map((card) =>
-        card.id.endsWith(':Re-grip')
-          ? {
-              ...card,
-              id: card.chart + ':Freeze-switch',
-              name: card.name.replace(/^Re-grip /, 'Freeze-switch '),
-            }
-          : card.id.endsWith(':Switch')
-            ? {
-                ...card,
-                id: card.chart + ':Foot switch',
-                name: card.name.replace(/^Switch /, 'Foot switch '),
-              }
-            : card,
-      ),
-      ...added.current.flatMap((a) => suggestions(a, solve(a, opts))),
-    ],
-  )
+  const [cards, setCards] = useStored<Card[]>('cards', () => [], restoreCards)
   const [undoStack, setUndo] = useState<Chart[]>([])
   const [time, setTime] = useState(() =>
     c.id === '5650' && totalBeats(c) > 48.5 ? timer.time(48.5) : 0,
@@ -167,7 +149,25 @@ function App() {
   const [toast, notify] = useState('')
   const { beat, bpm } = timer.at(time)
   const m = measure(c, Math.min(beat, totalBeats(c) - 0.001))
+  const pendingMedia = useRef<Media>()
+  const media = useSongMedia(c.mediaId)
+  const music = useRef<HTMLAudioElement>(null)
+  const [muted, setMuted] = useState(false)
+  const offset = c.offset ?? 0
+  function syncMusic(t: number, run: boolean) {
+    const el = music.current
+    if (!el || el.error) return
+    const position = t - offset
+    el.playbackRate = speed
+    el.currentTime = Math.max(0, position)
+    if (!run || position < 0 || position >= el.duration) el.pause()
+    else
+      el.play().catch((err) => {
+        if (err.name !== 'AbortError') notify('Unable to play song audio in this browser.')
+      })
+  }
   function close() {
+    pendingMedia.current = undefined
     open(null)
     pendingSet(null)
   }
@@ -178,6 +178,7 @@ function App() {
   function seek(t: number) {
     if (loop && (t < timer.time(loop.start) || t >= timer.time(loop.end))) setLoop(null)
     last.current = clamp(t, 0, timer.duration)
+    syncMusic(last.current, playing)
     setTime(last.current)
   }
   function toggle() {
@@ -213,15 +214,22 @@ function App() {
   }
   useEffect(() => {
     if (!playing) return
+    const el = music.current
+    syncMusic(last.current, true)
     let id: number,
       start = performance.now()
     const tick = (now: number) => {
       let t = last.current + Math.max(0, now - start) * 0.001 * speed
       start = now
+      if (el && !el.error) {
+        if (!el.paused && !el.ended) t = el.currentTime + offset
+        else if (last.current < offset && t >= offset) syncMusic(t, true)
+      }
       if (loop && t >= timer.time(loop.end)) {
         t =
           timer.time(loop.start) +
           ((t - timer.time(loop.end)) % (timer.time(loop.end) - timer.time(loop.start)))
+        syncMusic(t, true)
       }
       if (sound) {
         const i = current(rows, t)
@@ -239,13 +247,17 @@ function App() {
       else id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
-  }, [playing, speed, timer, sound, loop, rows])
+    return () => {
+      cancelAnimationFrame(id)
+      el?.pause()
+    }
+  }, [playing, speed, timer, sound, loop, rows, media.music, offset])
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
         modal ||
         page ||
+        (e.target as HTMLElement).closest?.('#chart-editor') ||
         /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName) ||
         e.ctrlKey ||
         e.altKey ||
@@ -278,15 +290,20 @@ function App() {
     return () => window.removeEventListener('storage-full', error)
   }, [])
   function nav(n: number) {
-    setPage(n)
+    setPage(n === 1 ? 0 : n)
     play(false)
+    if (n === 1) {
+      requestAnimationFrame(() => document.getElementById('chart-editor')?.scrollIntoView())
+      return
+    }
     window.scrollTo(0, 0)
   }
-  function inspect(a: Chart) {
+  function inspect(a: Chart, assets?: Media) {
+    pendingMedia.current = assets
     // Use metadata from a bundled chart only when every recognized panel
     // and note offset agrees. Preserve the new reading and all timing prompts.
     const match =
-      a.source !== 'StepMania .sm' &&
+      !a.source.startsWith('StepMania') &&
       defaults.find(
         (b) =>
           a.notes.length === b.notes.length &&
@@ -308,7 +325,6 @@ function App() {
       return
     }
     const exists = charts.some((d) => d.id === a.id)
-    if (!exists) setCards([...cards, ...suggestions(a, solve(a, a.settings ?? opts))])
     setCharts(exists ? charts.map((d) => (d.id === a.id ? a : d)) : [a, ...charts])
     setUndo([])
     setLoop(null)
@@ -328,6 +344,7 @@ function App() {
     load(next, true)
   }
   function update(a: Chart, undo = false) {
+    play(false)
     if (!undo) setUndo([...undoStack.slice(-29), c])
     setCharts(charts.map((d) => (d.id === a.id ? a : d)))
     setLoop(null)
@@ -335,6 +352,7 @@ function App() {
   }
   const showSave = () => dialog('save')
   const p: Playback = {
+    background: media.background,
     c,
     rows,
     time,
@@ -398,7 +416,9 @@ function App() {
       <main className="shell">
         <div className="song">
           <button className="songselect bare" title="Choose chart" onClick={() => dialog('library')}>
-            {c.id === '5650' || c.title === 'AFRONOVA' ? (
+            {media.cover ? (
+              <img src={media.cover} alt="Song jacket" />
+            ) : c.id === '5650' || c.title === 'AFRONOVA' ? (
               <img src="./afronova.jpg" alt="" />
             ) : (
               <span className="art">
@@ -452,7 +472,20 @@ function App() {
             · Double step {thresholdFor(opts, c.strategies?.[m - c.first])} BPM · Scoobie{' '}
             {scoobieFor(opts, c.strategies?.[m - c.first])} BPM
           </small>
-          <small>Audio (coming soon)</small>
+          {media.music && (
+            <label className="musicToggle">
+              <input type="checkbox" checked={!muted} onChange={() => setMuted(!muted)} /> Song audio
+              <audio
+                key={media.music}
+                ref={music}
+                src={media.music}
+                muted={muted}
+                preload="auto"
+                onLoadedMetadata={() => syncMusic(last.current, playing)}
+                onError={() => notify('This browser cannot decode the song audio.')}
+              />
+            </label>
+          )}
         </div>
         {page === 3 && (
           <Scoring
@@ -469,31 +502,40 @@ function App() {
             <Overview p={p} save={showSave} edit={() => nav(1)} />
           </div>
         )}
-        {page === 1 && (
-          <Editor
-            c={c}
-            rows={rows}
-            m={m}
-            seek={(b) => seek(timer.time(b))}
-            update={(a) => update(a)}
-            preview={(b) => {
-              seek(timer.time(b))
-              nav(0)
-              play(true)
-            }}
-            save={showSave}
-            undo={
-              undoStack.length
-                ? () => {
-                    update(undoStack.at(-1)!, true)
-                    setUndo(undoStack.slice(0, -1))
-                  }
-                : undefined
-            }
-          />
+        {page === 0 && (
+          <section id="chart-editor">
+            <h2>Chart editor</h2>
+            <Editor
+              reverse={reverse}
+              c={c}
+              rows={rows}
+              m={m}
+              seek={(b) => {
+                play(false)
+                seek(timer.time(b))
+              }}
+              update={(a) => update(a)}
+              preview={(b) => {
+                seek(timer.time(b))
+                nav(0)
+                play(true)
+              }}
+              save={showSave}
+              undo={
+                undoStack.length
+                  ? () => {
+                      update(undoStack.at(-1)!, true)
+                      setUndo(undoStack.slice(0, -1))
+                    }
+                  : undefined
+              }
+            />
+          </section>
         )}
         {page === 2 && (
           <Deck
+            key={c.id}
+            reverse={reverse}
             c={c}
             rows={rows}
             cards={cards}
@@ -544,7 +586,15 @@ function App() {
           currentMeasure={pending?.first ?? m}
           importing={!!pending}
           close={close}
-          save={(a) => {
+          save={async (a) => {
+            if (pending && a.mediaId && pendingMedia.current) {
+              try {
+                await mediaStore(a.mediaId, pendingMedia.current)
+              } catch {
+                notify('Could not save media. Check browser storage or import just the simfile.')
+                return
+              }
+            }
             load(a, !pending)
             notify(pending ? 'Chart ready' : 'Timing updated')
           }}
@@ -586,10 +636,7 @@ function App() {
               setLoop(r)
               nav(0)
             } else {
-              setCards([
-                ...cards,
-                { ...r, chart: c.id, name, due: 0, id: String(Date.now()), interval: 0 },
-              ])
+              setCards([...cards, { ...r, chart: c.id, name, id: String(Date.now()) }])
               notify('Saved to Review deck')
             }
             close()

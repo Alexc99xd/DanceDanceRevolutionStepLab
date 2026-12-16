@@ -13,6 +13,8 @@ export type Chart = {
   notes: Note[]
   mines?: { beat: number; lane: number }[]
   bpm: number
+  offset?: number
+  mediaId?: string
   events: Timing[]
   source: string
   warnings?: string[]
@@ -72,6 +74,7 @@ export function restoreOptions(o: Options): Options {
   return {
     ...defaultOptions,
     ...o,
+    fun: false,
     strategy,
     version: 4,
     threshold: undefined,
