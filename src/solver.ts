@@ -37,6 +37,8 @@ export type Row = {
   travel: number[]
   shock?: boolean
   mines?: number[]
+  airborne?: boolean
+  mineLanding?: boolean
   spin?: number
   scoobyRun?: boolean
   rate?: number
@@ -99,6 +101,8 @@ function transition(
   opts: Options,
   forced: boolean,
   scoobyRun: boolean,
+  mineLanding: boolean,
+  gallopGap: boolean,
 ): State | undefined {
   const beat = hits[0].beat,
     dt = time - prev.row.time
@@ -232,7 +236,11 @@ function transition(
         // In a connected run, follow the alternating line even when the
         // player has time to shortcut a turn. Allow a fresh start after a rest.
         const recovery = dt >= 0.28 && beat - prev.row.beat > 0.5
-        if (holds.length) cost += 0.2
+        // Both feet have already lifted. A natural landing doesn't require
+        // a separate push-off, but very short gaps still limit reach.
+        if (mineLanding) cost += 0.08 + Math.max(0, 0.18 - dt) * 65
+        else if (gallopGap && !holds.length) cost += 0.18 + Math.max(0, 0.24 - dt) * 24
+        else if (holds.length) cost += 0.2
         else if (tempo.fast || (scoobyRun && tempo.rate === threshold)) cost += 22 + 4 * (rush - 1)
         else if (scoobyRun) cost += 0.1 + 1.25 * rush ** 3
         else if (simple || save) cost += 0.1 + (simple ? 1.25 * rush ** 6 : 5.5 * rush ** 3)
@@ -244,7 +252,12 @@ function transition(
       // A short pair after a longer gap can switch feet on landing.
       const approach = prev.previous ? prev.row.time - prev.previous.row.time : 0
       cost += simple ? 1.05 : 0
-      cost += approach > dt * 1.45 && dt < 0.2 && prev.previous?.last !== -1 ? -0.55 : 0.95
+      cost +=
+        mineLanding || gallopGap
+          ? 0.05
+          : approach > dt * 1.45 && dt < 0.2 && prev.previous?.last !== -1
+            ? -0.55
+            : 0.95
     }
   }
   if (last === 2 && !bracket && !tags.includes('Footswitch freeze')) {
@@ -311,8 +324,14 @@ function transition(
       turn,
       spin,
       scoobyRun,
+      mineLanding: mineLanding || undefined,
       rate:
-        prev.last >= 0 && last < 2 && prev.last < 2 && !hits[0].cue && !prev.row.hits[0]?.cue
+        !mineLanding &&
+        prev.last >= 0 &&
+        last < 2 &&
+        prev.last < 2 &&
+        !hits[0].cue &&
+        !prev.row.hits[0]?.cue
           ? tempo.rate
           : undefined,
       tags: [...new Set(tags)],
@@ -427,6 +446,7 @@ function withGhosts(rows: Row[], timer: ReturnType<typeof clock>) {
     for (const h of r.hits) heldUntil = Math.max(heldUntil, h.end ?? -1)
     if (
       !next ||
+      next.mineLanding ||
       r.hits.length !== 1 ||
       next.hits.length !== 1 ||
       r.hits[0].cue ||
@@ -606,7 +626,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
     const travel = row.travel[0] + row.travel[1]
     const double = tag('Double step')
     const jack = tag('Jack'),
-      moving = double && !jack && !rest
+      moving = double && !jack && !rest && !row.mineLanding
     const jump = tag('Jump'),
       stepJump =
         !rest &&
@@ -652,7 +672,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
     // Only a change in footing builds new twist or travel demand.
     const planted = travel === 0 && tilt === 0
     twist = twist * Math.exp(-dt / 0.56) + (planted ? 0 : side * (1 + tilt))
-    const landing = jump || !!row.shock
+    const landing = jump || !!row.shock || !!row.mineLanding
     const path = landing ? Math.max(...row.travel) : travel
     const compact = !turn && !landing && path < 1 && Math.abs(row.turn) <= 45 && tilt <= 0.25
     const stride = path * (compact ? 0.55 : 1)
@@ -710,7 +730,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
         : 0) +
       staminaWeights['Step-jump'] * +stepJump +
       0.35 * rebound +
-      staminaWeights.Shock * +tag('Shock')
+      staminaWeights.Shock * Number(tag('Shock') || row.mineLanding === true)
     const holding = heldUntil > row.beat
     for (const hit of row.hits) heldUntil = Math.max(heldUntil, hit.end ?? -Infinity)
     // A freeze lets one leg rest, but the free leg may still be shuttling.
@@ -811,6 +831,16 @@ export function solve(c: Chart, opts = defaultOptions) {
     if (!groups.has(n.beat)) groups.set(n.beat, [])
     groups.get(n.beat)!.push(n)
   }
+  // Only a full wall between hits frees both feet. Partial mines still
+  // allow a planted foot and simultaneous taps on the other panels.
+  const masks = new Map<number, number>()
+  for (const { beat, lane } of c.mines ?? []) masks.set(beat, (masks.get(beat) ?? 0) | (1 << lane))
+  const walls = [...masks]
+    .filter(([, mask]) => mask === 15)
+    .map(([beat]) => beat)
+    .sort((a, b) => a - b)
+  let wall = 0
+  const beats = [...groups.keys()]
   const runs = markRuns([...groups.values()], timer.time)
   let states: State[] = [
     {
@@ -831,7 +861,22 @@ export function solve(c: Chart, opts = defaultOptions) {
   ]
   // Viterbi search over panel occupancy, active holds, facing and last foot.
   // Never commit to the first step until we can backtrack from the final row.
-  for (const [beat, group] of groups) {
+  for (const [index, beat] of beats.entries()) {
+    const group = groups.get(beat)!
+    const previous = beats[index - 1]
+    while (wall < walls.length && walls[wall] <= previous) wall++
+    const mineLanding = index > 0 && walls[wall] < beat
+    const gap = index > 0 ? timer.time(beat) - timer.time(previous) : 0
+    const gallopGap =
+      index >= 2 &&
+      index + 1 < beats.length &&
+      gap >= 0.18 &&
+      gap < 0.5 &&
+      [previous, beats[index - 2], beat, beats[index + 1]].every((b) => groups.get(b)!.length === 1) &&
+      Math.max(
+        timer.time(previous) - timer.time(beats[index - 2]),
+        timer.time(beats[index + 1]) - timer.time(beat),
+      ) < Math.min(0.15, gap / 1.6)
     const local = c.strategies?.[Math.floor(beat / 4)]
     const options = local ? { ...opts, strategy: local } : opts
     const next = new Map<string, State>(),
@@ -843,7 +888,7 @@ export function solve(c: Chart, opts = defaultOptions) {
     }
     for (const p of states)
       for (const hits of choices) {
-        const s = transition(p, hits, time, options, false, runs.has(beat))
+        const s = transition(p, hits, time, options, false, runs.has(beat), mineLanding, gallopGap)
         if (!s) continue
         const id = [
           s.row.pos[0].join(''),
@@ -857,7 +902,7 @@ export function solve(c: Chart, opts = defaultOptions) {
     if (!next.size) {
       for (const p of states)
         for (const hits of choices) {
-          const s = transition(p, hits, time, options, true, runs.has(beat))!
+          const s = transition(p, hits, time, options, true, runs.has(beat), mineLanding, gallopGap)!
           if (!next.size || s.cost < next.get('fallback')!.cost) next.set('fallback', s)
         }
     }
@@ -927,7 +972,19 @@ function avoidMines(rows: Row[], c: Chart, time: (b: number) => number) {
   }
   let last = [[4], [5]]
   const result = [...byBeat.values()].sort((a, b) => a.beat - b.beat)
-  for (const r of result) {
+  for (const [index, r] of result.entries()) {
+    if (r.mines?.length === 4 && !r.hits.length) {
+      const before = result[index - 1],
+        after = result[index + 1]
+      // Bridge a short wall in one jump. A sustained field needs a safe
+      // landing instead of leaving the player suspended for several beats.
+      if (before?.hits.length && after?.hits.length && after.time - before.time <= 0.48) {
+        r.airborne = true
+        r.pos = [[], []]
+        r.turn = before.turn
+        continue
+      }
+    }
     if (r.hits.some((h) => h.cue === 'ghost' && r.mines?.includes(h.lane))) {
       r.hits = []
       r.tags = ['Mine']
@@ -979,6 +1036,26 @@ export function frame(rows: Row[], time: number, beat: number) {
   const index = current(rows, time)
   const row = rows[index],
     next = rows[index + 1]
+  const air = index + (next?.airborne ? 1 : 0)
+  if (rows[air]?.airborne && (row?.airborne || time > row.time)) {
+    const start = rows[air - 1],
+      end = rows[air + 1]
+    const u = clamp((time - start.time) / (end.time - start.time), 0, 1)
+    const s = u * u * (3 - 2 * u)
+    return feetOrder.map((_, i) => {
+      const a = pose(start, i),
+        b = pose(end, i)
+      return {
+        ...a,
+        x: a.x + (b.x - a.x) * s,
+        y: a.y + (b.y - a.y) * s,
+        angle: a.angle + (b.angle - a.angle) * s,
+        lift: Math.sin(Math.PI * u),
+        hit: 0,
+        lanes: [],
+      }
+    })
+  }
   return feetOrder.map((f, i) => {
     const from = pose(row, i)
     const since = time - (row?.time ?? -10)

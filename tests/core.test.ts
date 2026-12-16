@@ -889,3 +889,30 @@ test('SSC timing and media are scoped to their difficulty and ZIP folder', async
   assert.equal(await media.background?.text(), 'stage')
   assert.equal(await songs[1].assets(songs[1].choices[0]).music?.text(), 'two')
 })
+
+test('Dear Deer gallops land on the natural foot after a full mine wall at an 80 BPM threshold', () => {
+  const c = phrase('LURDLDRU', 185)
+  c.notes.forEach((n, i) => (n.beat = Math.floor(i / 2) + (i % 2) * 0.25))
+  c.mines = [0.625, 1.625, 2.625].flatMap((beat) => [0, 1, 2, 3].map((lane) => ({ beat, lane })))
+  const rows = solve(c, { ...defaultOptions, threshold: 80 })
+  const hits = rows.filter((r) => r.hits.length)
+  assert.equal(hits.map((r) => r.hits[0].foot).join(''), 'LRRLLRRL')
+  assert.ok(hits[4].tags.includes('Double step'))
+  assert.equal(hits[4].issue, undefined)
+  const wall = rows.find((r) => r.beat === 1.625)!
+  assert.equal(wall.turn, hits[3].turn)
+  const air = frame(rows, wall.time, wall.beat)
+  assert.ok(air.every((p) => p.lift > 0.95 && !p.lanes.length && !p.hit))
+  assert.ok(air[1].x > 0.6)
+  assert.ok(frame(rows, hits[4].time, 2)[0].lanes.includes(0))
+  c.notes[4].foot = 'R'
+  assert.equal(solve(c).find((r) => r.beat === 2)!.hits[0].foot, 'R')
+})
+
+test('a prolonged mine field leaves a safe place to land', () => {
+  const c = phrase('LR', 150)
+  c.notes[1].beat = 4
+  c.mines = [1, 2, 3].flatMap((beat) => [0, 1, 2, 3].map((lane) => ({ beat, lane })))
+  const rows = solve(c)
+  for (const r of rows.filter((r) => r.mines)) assert.deepEqual(r.pos, [[4], [5]])
+})

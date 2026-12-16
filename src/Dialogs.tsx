@@ -636,8 +636,9 @@ export function Help({ close }: { close: () => void }) {
       <p>
         <strong>Footswitch freeze</strong> means release a hold and press it with the other foot at the
         mint marker. A purple <strong>ghost step</strong> is an optional rhythm tap. A red ×{' '}
-        <strong>mine</strong> means keep both feet off just the marked panel. A <strong>shock</strong>{' '}
-        means clear all four arrows. Move both feet to the center until it passes.
+        <strong>mine</strong> means keep both feet off the marked panel. Jump over a short row of four
+        mines and land on the next step. You can stay turned and use the same foot again. A{' '}
+        <strong>shock</strong> means clear all four arrows. Move both feet to the center until it passes.
       </p>
       <p>
         The planner compares entries and exits across the whole chart. It favors alternating at speed and

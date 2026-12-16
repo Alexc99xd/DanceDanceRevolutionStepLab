@@ -419,19 +419,21 @@ export function Stage({
   const bar = view && !fun
   const poses = frame(rows, time, beat)
   const i = current(rows, time)
-  const cue = rows[i]?.mines
-    ? 'Mine · Avoid ' + rows[i].mines!.map((l) => dirs[l]).join(' + ')
-    : rows[i]?.spin != null
-      ? 'Spin · ' + (rows[i].spin! < 0 ? '↶' : '↷') + Math.abs(rows[i].spin!) + '°'
-      : rows[i]?.shock
-        ? 'Shock · Center both feet'
-        : rows[i]?.tags.includes('Footswitch freeze')
-          ? 'Footswitch freeze · Change feet'
-          : rows[i]?.tags.includes('Bracket')
-            ? 'Bracket · Press both panels'
-            : rows[i]?.tags.includes('Ghost step')
-              ? 'Ghost step'
-              : ''
+  const cue = rows[i]?.airborne
+    ? 'Mine · Jump clear'
+    : rows[i]?.mines
+      ? 'Mine · Avoid ' + rows[i].mines!.map((l) => dirs[l]).join(' + ')
+      : rows[i]?.spin != null
+        ? 'Spin · ' + (rows[i].spin! < 0 ? '↶' : '↷') + Math.abs(rows[i].spin!) + '°'
+        : rows[i]?.shock
+          ? 'Shock · Center both feet'
+          : rows[i]?.tags.includes('Footswitch freeze')
+            ? 'Footswitch freeze · Change feet'
+            : rows[i]?.tags.includes('Bracket')
+              ? 'Bracket · Press both panels'
+              : rows[i]?.tags.includes('Ghost step')
+                ? 'Ghost step'
+                : ''
   const showCue = cue && time - rows[i].time < 0.35
   return (
     <section className="scene">

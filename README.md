@@ -70,7 +70,7 @@ Media stays in this browser’s IndexedDB. Seeds include the timing offset and o
 
 SSC can override song BPMs, stops, offset and music by difficulty. The reader uses a four-beat simfile grid even with time signature changes and snaps rows to 48 ticks per beat. Warps, delays and fake timing regions are unsupported. Audio decoding depends on your browser.
 
-A red × means **mine**. Keep both feet off that lane at that instant. Other lanes can still have taps and holds. Mines follow turn mods and seeds, and do not count as steps. The guide shows rolls as holds, skips fakes and keysounds, and rejects lifts and unsupported timing. Check flagged three- and four-panel rows with brackets enabled. Some still need a manual solution.
+A red × means **mine**. Keep both feet off that lane at that instant. Other lanes can still have taps and holds. For a short four-panel mine row between steps, the guide shows a jump directly into the next stance. Landing on the same foot can be easier than crossing over. Longer mine fields use the safe center. Between close gallop pairs, the planner also allows a cheaper foot change when the gap gives enough time to hop. Mines follow turn mods and seeds, and do not count as steps. The guide shows rolls as holds, skips fakes and keysounds, and rejects lifts and unsupported timing. Check flagged three- and four-panel rows with brackets enabled. Some still need a manual solution.
 
 Format references include [simfile note data](https://github.com/garcia/simfile/blob/main/simfile/notes/__init__.py), [StepMania’s SM loader](https://github.com/stepmania/stepmania/blob/5_1-new/src/NotesLoaderSM.cpp) and [Project OutFox’s SM notes](https://outfox.wiki/en/dev/mode-support/sm-support).
 

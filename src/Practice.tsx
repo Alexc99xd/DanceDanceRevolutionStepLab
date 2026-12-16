@@ -277,7 +277,7 @@ export const hint: Record<string, string> = {
   'Foot switch': 'Change feet on the same panel.',
   'Footswitch freeze': 'Lift off the hold and re-press it with the other foot at each mint cue.',
   'Ghost step': 'Tap the purple arrow to keep time. This step is optional.',
-  Mine: 'Keep both feet off the marked panel. Other panels are still playable.',
+  Mine: 'Avoid marked panels. Jump over a single full row and land in position for the next step. Stay in the center for a long run of full rows.',
   Shock: 'Clear all four arrows. Bring both feet to the center until the shock passes.',
   Reset: 'Recenter the free foot to avoid turning away from the bar.',
   Alternate: 'Keep alternating feet and aim for the inner edges of the panels.',
