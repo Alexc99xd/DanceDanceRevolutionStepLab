@@ -4,6 +4,7 @@ import {
   Note,
   sorted,
   defaultThreshold,
+  defaultSideSwitch,
   thresholdFor,
   scoobieFor,
   strategies,
@@ -16,7 +17,15 @@ import { Row, solve } from './solver'
 export const discord = 'https://discord.gg/saBvb4Dnt'
 export function encodeGuide(c: Chart, opts: Options, rows: Row[]) {
   const feet = rows.flatMap((r) => r.hits.filter((h) => !h.cue).map((h) => h.foot)).join('')
-  const notes = sorted(c.notes).map((n) => [n.beat, n.lane, n.end ?? 0, n.foot ?? '', +!!n.rehit])
+  const notes = sorted(c.notes).map((n) => [
+    n.beat,
+    n.lane,
+    n.end ?? 0,
+    n.foot ?? '',
+    +!!n.rehit,
+    n.switches,
+    n.crossing,
+  ])
   const data = {
     title: c.title,
     artist: c.artist,
@@ -67,23 +76,49 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
   )
   const seen = new Set<string>()
   const notes = sorted(
-    d.notes.map(([beat, lane, end, foot, rehit]: [number, number, number, string, number]) => {
-      valid(
-        num(beat) &&
-          num(lane, 0, 4) &&
-          Number.isInteger(lane) &&
-          ['L', 'R', ''].includes(foot) &&
-          (end === 0 || (lane < 4 && num(end) && end > beat && end - beat <= 512)),
-      )
-      const key = beat + ':' + lane
-      valid(
-        !seen.has(key) &&
-          !(lane === 4 && [0, 1, 2, 3].some((l) => seen.has(beat + ':' + l))) &&
-          !seen.has(beat + ':4'),
-      )
-      seen.add(key)
-      return { beat, lane, end: end || undefined, foot: foot || undefined, rehit: !!rehit }
-    }),
+    d.notes.map(
+      ([beat, lane, end, foot, rehit, switches, crossing]: [
+        number,
+        number,
+        number,
+        string,
+        number,
+        number[] | null,
+        Note['crossing'] | null,
+      ]) => {
+        valid(
+          num(beat) &&
+            num(lane, 0, 4) &&
+            Number.isInteger(lane) &&
+            ['L', 'R', ''].includes(foot) &&
+            (end === 0 || (lane < 4 && num(end) && end > beat && end - beat <= 512)),
+        )
+        const key = beat + ':' + lane
+        valid(
+          !seen.has(key) &&
+            !(lane === 4 && [0, 1, 2, 3].some((l) => seen.has(beat + ':' + l))) &&
+            !seen.has(beat + ':4'),
+        )
+        seen.add(key)
+        valid(crossing == null || crossing === 'over' || crossing === 'under')
+        valid(
+          switches == null ||
+            (end > beat &&
+              Array.isArray(switches) &&
+              switches.length <= 64 &&
+              switches.every((b, i) => num(b) && b > (switches[i - 1] ?? beat) && b < end)),
+        )
+        return {
+          switches: switches ?? undefined,
+          crossing: crossing ?? undefined,
+          beat,
+          lane,
+          end: end || undefined,
+          foot: foot || undefined,
+          rehit: !!rehit,
+        }
+      },
+    ),
   )
   const events = d.events.map(({ beat, bpm, stop }: Chart['events'][number]) => {
     valid(
@@ -103,6 +138,7 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
   valid(
     o &&
       (o.strategy === 'Double step' || strategies.includes(o.strategy)) &&
+      num(o.sideSwitch ?? defaultSideSwitch, 80, 500) &&
       num(o.threshold ?? defaultThreshold, 80, 350) &&
       [o.thresholds, o.scoobies].every(
         (values) =>
@@ -124,6 +160,7 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
     fun: !!o.fun,
     ghosts: !!o.ghosts,
     brackets: !!o.brackets,
+    sideSwitch: o.sideSwitch,
   }
   const mines: Chart['mines'] = d.mines
   if (mines !== undefined) {
@@ -175,6 +212,7 @@ export function routeKey(c: Chart, o: Options) {
     c.strategies,
     o.strategy,
     o.brackets,
+    o.sideSwitch ?? defaultSideSwitch,
     !!o.fun,
     !!o.ghosts,
     strategies.map((s) => [thresholdFor(o, s), scoobieFor(o, s)]),

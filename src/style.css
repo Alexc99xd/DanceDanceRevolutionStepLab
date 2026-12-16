@@ -2591,3 +2591,84 @@ dialog .thresholdGuide.scoobieExample svg {
 .transport .clap svg {
   width: 14px;
 }
+
+.footTabs {
+  margin: 8px 0 16px;
+}
+.footTabs button {
+  flex: 1;
+}
+.footTabs button[aria-pressed='true'],
+.holdTools [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #302744;
+  color: #e5dcff;
+}
+.pairExample {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  background: #101019;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.pairNotes {
+  display: flex;
+  gap: 12px;
+}
+.pairExample p {
+  margin: 6px 0 0;
+}
+.delayHelp {
+  position: relative;
+}
+.delayHelp summary {
+  cursor: pointer;
+  list-style: none;
+}
+.delayHelp p {
+  position: absolute;
+  bottom: 22px;
+  right: -105px;
+  width: 245px;
+  background: #222330;
+  border: 1px solid var(--accent);
+  padding: 10px;
+  border-radius: 8px;
+  z-index: 5;
+  color: white;
+  line-height: 1.5;
+}
+
+.holdTools {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.holdTools summary {
+  cursor: pointer;
+  color: #88e7d6;
+  font-weight: 600;
+}
+.holdTools p {
+  font-size: 13px;
+}
+.freezeSlots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+  gap: 5px;
+  margin-top: 9px;
+}
+.freezeSlots button,
+.holdTools button {
+  padding: 6px;
+  font-size: 12px;
+}
+.editrow select {
+  max-width: 100%;
+  padding: 4px;
+  font-size: 12px;
+}

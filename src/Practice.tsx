@@ -319,9 +319,15 @@ function SongControls({
       </div>
       <div
         className="songDelay"
-        title="All songs. Negative plays music earlier, positive plays it later."
+        title="Song early? Press +. Song late? Press −. Changes all songs by 5 ms."
       >
-        Song offset
+        <details className="delayHelp">
+          <summary>Song offset ⓘ</summary>
+          <p>
+            Music early? Press + to delay it. Music late? Press − to hear it sooner. Each press adjusts
+            all songs by 5 ms. Reset returns to the original timing.
+          </p>
+        </details>
         <button aria-label="Play song 5 ms earlier" onClick={() => adjust(delay - 5)}>
           −
         </button>
@@ -356,7 +362,6 @@ export const hint: Record<string, string> = {
   Spin: 'No bar · Turn through the four panels and finish facing forward.',
   Crossunder: 'Keep one foot on Up. Pass the other behind it to the opposite side.',
   Crossover: 'Let the moving foot cross to the opposite side. Keep the other foot planted.',
-  Candle: 'Keep the side foot planted and move the other foot between Down and Up.',
   Scoobie: 'Cross both feet briefly, then step out through the next vertical panel.',
   'Double step': 'Hit two steps in a row with the same foot, L then L or R then R.',
   Hold: 'Keep pressure on the striped panel through the tail.',
@@ -364,35 +369,42 @@ export const hint: Record<string, string> = {
   Jump: 'Land both notes together.',
   Bracket: 'Use heel and toe on the two adjacent panels.',
   'Foot switch': 'Change feet on the same panel.',
-  'Footswitch freeze': 'Lift off the hold and re-press it with the other foot at each mint cue.',
+  'Footswitch freeze': 'Transfer pressure to the other foot at each mint cue.',
   'Ghost step': 'Tap the purple arrow to keep time. This step is optional.',
   Mine: 'Avoid marked panels. Jump over a single full row and land in position for the next step. Stay in the center for a long run of full rows.',
   Shock: 'Clear all four arrows. Bring both feet to the center until the shock passes.',
   Reset: 'Recenter the free foot to avoid turning away from the bar.',
-  Alternate: 'Keep alternating feet and aim for the inner edges of the panels.',
+  'Early release':
+    'Lift just before the hold ends to reach the next step. Check the timing on your pad.',
+  Static: 'Stay centered and use the inside edges of the panels.',
 }
 export function sectionInfo(rows: Row[], start: number, end: number) {
   const section = rows.filter((r) => r.beat >= start && r.beat < end)
-  const tag =
-    [
-      'Spin',
-      'Mine',
-      'Shock',
-      'Footswitch freeze',
-      'Foot switch',
-      'Bracket',
-      'Scoobie',
-      'Crossunder',
-      'Crossover',
-      'Candle',
-      'Double step',
-      'Ghost step',
-      'Reset',
-      'Jump',
-      'Hold',
-      'Jack',
-    ].find((t) => section.some((r) => r.tags.includes(t))) || 'Alternate'
-  return { tag, effort: Math.max(0, ...section.map((r) => r.effort)), section }
+  const tags = [
+    'Spin',
+    'Mine',
+    'Shock',
+    'Footswitch freeze',
+    'Early release',
+    'Foot switch',
+    'Bracket',
+    'Scoobie',
+    'Crossunder',
+    'Crossover',
+    'Double step',
+    'Ghost step',
+    'Reset',
+    'Jump',
+    'Hold',
+    'Jack',
+  ].filter((t) => section.some((r) => r.tags.includes(t)))
+  const tag = tags[0] ?? 'Static'
+  return {
+    tag,
+    summary: tags.join(' · ') || tag,
+    effort: Math.max(0, ...section.map((r) => r.effort)),
+    section,
+  }
 }
 const Comparisons = memo(function Comparisons({
   reverse,
@@ -417,7 +429,6 @@ const Comparisons = memo(function Comparisons({
         'Double step',
         'Jack',
         'Footswitch freeze',
-        'Candle',
         'Jump',
         'Bracket',
         'Mine',
@@ -447,6 +458,7 @@ const Comparisons = memo(function Comparisons({
         (r) =>
           r.rate &&
           !r.tags.includes('Jack') &&
+          !r.tags.includes('Foot switch') &&
           r.tags.some((t) => ['Scoobie', 'Double step', 'Crossover', 'Crossunder'].includes(t)),
       )
       .sort((a, b) => b.rate! - a.rate!)[0]
@@ -639,7 +651,7 @@ export function Overview({ p, save, edit }: { p: Playback; save: () => void; edi
   }, [])
   const count = Math.min(length / 4, Math.max(3, Math.floor(width / 106)))
   const first = clamp(offset ?? m - Math.floor(count / 3), 0, length / 4 - count)
-  const { tag, section } = sectionInfo(rows, m * 4, m * 4 + 4)
+  const { tag, section, summary } = sectionInfo(rows, m * 4, m * 4 + 4)
   const effort = useMemo(() => measureScores(rows, m).weighted.Effort, [rows, m])
   const now = rows[current(rows, time)]
   useEffect(() => setOffset(null), [m, c.id])
@@ -748,9 +760,14 @@ export function Overview({ p, save, edit }: { p: Playback; save: () => void; edi
       )}
       <div className="analysis">
         <div>
-          <strong>{section.length ? tag : 'Rest'}</strong>
+          <strong>{section.length ? summary : 'Rest'}</strong>
           {!!effort && <span className="count">Effort {effort}/10</span>}
-          <p>{now?.issue || (section.length ? hint[tag] : 'No steps in this measure.')}</p>
+          <p>
+            {now?.issue ||
+              (section.length
+                ? hint[(now && section.includes(now) && now.tags.find((t) => hint[t])) || tag]
+                : 'No steps in this measure.')}
+          </p>
           {section.some((r) => r.tags.includes('Ghost step')) && tag !== 'Ghost step' && (
             <p className="ghostText">Purple · Ghost step</p>
           )}

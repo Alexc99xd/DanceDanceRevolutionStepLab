@@ -1,4 +1,12 @@
-export type Note = { beat: number; lane: number; end?: number; foot?: Foot; rehit?: boolean }
+export type Note = {
+  beat: number
+  lane: number
+  end?: number
+  foot?: Foot
+  rehit?: boolean
+  switches?: number[]
+  crossing?: 'over' | 'under'
+}
 export type Timing = { beat: number; bpm?: number; stop?: number }
 export type Chart = {
   id: string
@@ -28,12 +36,14 @@ export const strategies = [
   'Balanced',
   'Least technical',
   'Preserve stamina',
+  'Strat (Beta)',
 ] as const
 export type Strategy = (typeof strategies)[number]
 export type Preferences = Strategy
 // Preserve routes saved with the earlier single or multi-choice control.
 export function technique(value: unknown): Strategy {
   const list = Array.isArray(value) ? value : [value]
+  if (list.includes('Strat (Beta)')) return 'Strat (Beta)'
   if (list.includes('Preserve stamina')) return 'Preserve stamina'
   return list.includes('Least technical') ||
     list.includes('Double step') ||
@@ -46,6 +56,7 @@ export function technique(value: unknown): Strategy {
 export type Options = {
   strategy: Strategy
   brackets: boolean
+  sideSwitch?: number
   version?: number
   ghosts?: boolean
   threshold?: number // Legacy shared setting in older seeds
@@ -54,12 +65,14 @@ export type Options = {
   scoobies?: Partial<Record<Strategy, number>>
   fun?: boolean
 }
+export const defaultSideSwitch = 340
 export const defaultThreshold = 180
 export const thresholds: Record<Strategy, number> = {
   'Play as intended': 100,
   Balanced: defaultThreshold,
   'Least technical': 300,
   'Preserve stamina': 200,
+  'Strat (Beta)': 180,
 }
 export function thresholdFor(o: Options, strategy: Strategy = o.strategy) {
   const mode = technique(strategy)

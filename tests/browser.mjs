@@ -209,18 +209,18 @@ try {
     page
       .locator('.techOption input[aria-label$="double step threshold"]')
       .evaluateAll((nodes) => nodes.map((n) => n.value))
-  assert.deepEqual(await limits(), ['100', '180', '300', '200'])
+  assert.deepEqual(await limits(), ['100', '180', '300', '200', '180'])
   assert.deepEqual(
     await page
       .locator('.choices button')
       .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))),
-    ['Play as intended', 'Balanced', 'Least technical', 'Preserve stamina'],
+    ['Play as intended', 'Balanced', 'Least technical', 'Preserve stamina', 'Strat (Beta)'],
   )
   await page.locator('dialog .thresholdGuide svg').getByText('600 ms').waitFor({ state: 'attached' })
   await page.getByRole('img', { name: /Crossover LRL .*Double step LLR .*Full beat LL/ }).waitFor()
   await page.getByLabel('Least technical double step threshold').press('ArrowLeft')
   await page.getByLabel('Balanced double step threshold').press('ArrowRight')
-  assert.deepEqual(await limits(), ['100', '185', '295', '200'])
+  assert.deepEqual(await limits(), ['100', '185', '295', '200', '180'])
   const scoobie = page.getByLabel('Balanced Scoobie threshold')
   const linked = page.getByLabel('Balanced lock Scoobie to double step')
   assert.ok(await scoobie.isDisabled())
@@ -233,11 +233,16 @@ try {
   await linked.check()
   assert.equal(await scoobie.inputValue(), '185')
   await go('Reset Balanced to 180 BPM')
+  await go('Options')
+  await page.getByLabel('Left and right footswitch threshold').press('ArrowRight')
   await page.getByText('Allow brackets').click()
-  await page.locator('.choices button').last().click()
+  await go('Playstyle')
+  await page.locator('dialog').getByRole('button', { name: 'Preserve stamina', exact: true }).click()
   await go('Apply footwork')
   await go('Footwork settings')
-  assert.deepEqual(await limits(), ['100', '180', '295', '200'])
+  assert.deepEqual(await limits(), ['100', '180', '295', '200', '180'])
+  await go('Options')
+  assert.equal(await page.getByLabel('Left and right footswitch threshold').inputValue(), '345')
   await go('Apply footwork')
   await go('Import chart')
   await page.locator('input[type=file]').setInputFiles({
@@ -319,6 +324,7 @@ try {
   await selectChart('smooooch・∀・')
   await go('Footwork settings')
   assert.equal(await page.getByText('Fun play · No bar').count(), 0)
+  await go('Options')
   await page.getByText('Ghost steps · Beta').click()
   await snap('settings')
   await go('Apply footwork')

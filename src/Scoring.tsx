@@ -96,9 +96,9 @@ export function Scoring({
             steps use both paths combined.
           </p>
           <p>
-            Add rotation × 0.7 for compact steps, × 1 for jumps and shocks, or × 1.5 otherwise. Candles
-            add 3.7 per sweep. Crossovers, crossunders and scoobies add 1.5 × the speed multiplier on
-            single steps.
+            Add rotation × 0.7 for compact steps, × 1 for jumps and shocks, or × 1.5 otherwise. Vertical
+            sweeps add 3.7 per sweep. Crossovers, crossunders and scoobies add 1.5 × the speed multiplier
+            on single steps.
           </p>
           <p>
             Twists add 3.1 × turn load, or 1.3 × on jumps and shocks. Each change of footing adds
@@ -125,8 +125,9 @@ export function Scoring({
             <p>
               Multiply the listed weights by 4. Add 1.6 × rotation on non-jumps. Step-to-jump and
               jump-to-step gaps under 350 ms add 1.2. Repeated jumps add up to 1.5 as the gap shrinks
-              from 300 to 150 ms. Foot switches add up to 0.6 as the gap shrinks from 250 to 100 ms.
-              Footswitch freezes add up to 1 more as the next gap falls from 250 to 100 ms.
+              from 300 to 150 ms. Left and Right switches add 0.45 before the speed multiplier. Foot
+              switches add up to 0.6 as the gap shrinks from 250 to 100 ms. Footswitch freezes add up to
+              1 more as the next gap falls from 250 to 100 ms.
             </p>
             <p>
               Turns add 12% of movement, up to 2.5 for recent turns, and 0.65 for changing turn type.
@@ -201,9 +202,9 @@ export function Scoring({
           stamina + the listed technique weights. These coefficients are independent.
         </p>
         <p>
-          Moving doubles use their speed curve. Crossovers and scoobies use 5 × speed ratio raised to
-          0.7, with a 0.05 discount for crossunders. Sustained turns above the threshold add a bonus.
-          Effort is at least the jack score or 78% of stamina plus 16% of speed, whichever is higher.
+          Moving doubles use their speed curve. Crossovers, crossunders and scoobies all use 5 × (speed
+          ratio to the power of 0.7). Sustained turns above the threshold add a bonus. Effort is at least
+          the jack score or 78% of stamina plus 16% of speed, whichever is higher.
         </p>
       </section>
     </article>

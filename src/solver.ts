@@ -8,6 +8,7 @@ import {
   sorted,
   defaultOptions,
   defaultThreshold,
+  defaultSideSwitch,
   thresholdFor,
   scoobieFor,
   technique,
@@ -23,7 +24,7 @@ export const xy = [
   [0.28, 0],
 ]
 export const feetOrder: Foot[] = ['L', 'R']
-type Planned = Note & { cue?: 'transfer' | 'ghost'; release?: number; spin?: number }
+type Planned = Note & { repeatRun?: number; cue?: 'transfer' | 'ghost'; release?: number; spin?: number }
 export type Hit = Planned & { foot: Foot }
 export type Row = {
   beat: number
@@ -75,7 +76,7 @@ export function pace(dt: number, threshold = defaultThreshold) {
     rate: Math.round(rate * 10) / 10,
     double: moving,
     cross: score(0.7),
-    under: Math.max(1, Math.round((score(0.7) - 0.05) * 100) / 100),
+    under: score(0.7),
     fast: ratio > 1.00001,
   }
 }
@@ -103,13 +104,15 @@ function transition(
   scoobyRun: boolean,
   mineLanding: boolean,
   gallopGap: boolean,
+  clockTime: (b: number) => number,
 ): State | undefined {
   const beat = hits[0].beat,
     dt = time - prev.row.time
   const mode = technique(opts.strategy)
   const simple = mode === 'Least technical'
   const save = mode === 'Preserve stamina'
-  const intended = mode === 'Play as intended'
+  const strat = mode === 'Strat (Beta)'
+  const intended = mode === 'Play as intended' || strat
   const threshold = scoobyRun ? scoobieFor(opts) : thresholdFor(opts)
   const tempo = pace(dt, threshold)
   const spin = hits[0].spin
@@ -156,19 +159,37 @@ function transition(
     issue: string | undefined
   const rush = clamp(tempo.rate / threshold, 0, 1.5)
   const pos: number[][] = []
+  // Only try an early tail when no full-pressure assignment survived.
+  if (forced)
+    for (let i = holds.length - 1; i >= 0; i--) {
+      const h = holds[i]
+      if (
+        h.switches === undefined &&
+        assigned[feetOrder.indexOf(h.foot)].length &&
+        clockTime(h.end!) - time <= 0.06
+      ) {
+        holds.splice(i, 1)
+        tags.push('Early release')
+        issue = 'Release just before the hold tail. Check the timing on your pad.'
+        cost += 40
+      }
+    }
+  const required = hits.length + holds.length >= 3
   // If the held foot must leave, put the *other* foot on the hold.
   // Never send the departing foot back over its new assignment.
   for (let j = 0; j < holds.length; j++) {
     const h = holds[j],
       i = feetOrder.indexOf(h.foot)
     if (!assigned[i].length || assigned[1 - i].length || holds.length !== 1) continue
-    if (opts.brackets && corner([h.lane, ...assigned[i]])) continue
+    if (h.switches !== undefined) continue
     const replacement: Hit = { ...h, beat, foot: feetOrder[1 - i], cue: 'transfer' }
     holds.splice(j, 1)
     hits = [...hits, replacement]
     assigned[1 - i].push(h.lane)
     const unwind = dt >= 0.65 && ((h.lane === 0 && i === 1) || (h.lane === 3 && i === 0))
-    cost += unwind ? 0.05 : h.rehit ? 0.1 : 4.8
+    // A short jack on the free panel usually costs less than trading a freeze.
+    const verticalPair = (h.lane === 1 || h.lane === 2) && hits[0].lane === 3 - h.lane
+    cost += unwind ? 0.05 : h.rehit ? 0.1 : verticalPair && !strat ? 10 : 4.8
   }
   if (hits.some((h) => h.cue === 'transfer')) tags.push('Footswitch freeze')
   let moved = 0
@@ -176,12 +197,17 @@ function transition(
     const target = assigned[i]
     const held = holds.filter((h) => h.foot === feetOrder[i]).map((h) => h.lane)
     if (target.length > 1) {
-      if (!opts.brackets || !corner(target)) {
+      if (
+        (!opts.brackets && !required) ||
+        !corner(target) ||
+        (tags.includes('Footswitch freeze') && !required)
+      ) {
         if (!forced) return
         issue = 'This assignment needs an unavailable bracket.'
         cost += 500
       } else {
         cost += save ? 0.48 : simple ? 7 : 5
+        if (!required && hits.some((h) => h.end)) cost += 18
         // A side bracket is easiest on the matching foot. Shuttling one
         // heel between opposite corners costs more than alternating feet.
         if (save) {
@@ -199,7 +225,7 @@ function transition(
     }
     if (held.length && target.length) {
       const both = Array.from(new Set([...held, ...target]))
-      if (opts.brackets && corner(both)) {
+      if (required && corner(both)) {
         tags.push('Bracket')
         cost += save ? 0.45 : 2.9
         pos[i] = both
@@ -222,6 +248,9 @@ function transition(
   // Classify by consecutive *feet*. Panel repetition is independent.
   if (last < 2 && prev.last >= 0 && prev.last < 2 && !hits[0].cue && !prev.row.hits[0]?.cue) {
     const samePanel = prev.row.hits[0]?.lane === hits[0].lane
+    const side = hits[0].lane === 0 || hits[0].lane === 3
+    const run = hits[0].repeatRun ?? 0
+    const limit = opts.sideSwitch ?? defaultSideSwitch
     if (prev.last === last) {
       tags.push('Double step')
       if (samePanel) {
@@ -229,7 +258,12 @@ function transition(
         const marked =
           (hits[0].end && hits[0].end - beat <= 0.1) ||
           (prev.row.hits[0].end && prev.row.hits[0].end! - prev.row.beat <= 0.1)
-        cost += marked ? 48 : Math.max(0, (0.17 - dt) * (save ? 78 : 55))
+        if (run >= 8 && !holds.length && !prev.holds.length && !forced) return
+        if (hits[0].crossing && !forced) return
+        if (marked) cost += 48
+        else if (side && run === 2) cost += tempo.rate > limit ? 10 : 0.4
+        else cost += Math.max(0, (0.17 - dt) * (save ? 78 : 55))
+        if (strat && !holds.length) cost += 5
       } else {
         // A foot already at its panel need only lift and tap. Moving
         // between panels in one short interval is substantially harder.
@@ -249,6 +283,8 @@ function transition(
       }
     } else if (samePanel) {
       tags.push('Foot switch')
+      if (side && run < 8) cost += tempo.rate <= limit ? (strat ? 1.5 : 6) : 0.8
+      if (strat) cost -= 1.2
       // A short pair after a longer gap can switch feet on landing.
       const approach = prev.previous ? prev.row.time - prev.previous.row.time : 0
       cost += simple ? 1.05 : 0
@@ -269,6 +305,11 @@ function transition(
     b = center(pos[1])
   let turn = Math.round((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI)
   const old = prev.row.turn
+  const sideSwitch = tags.includes('Foot switch') && (hits[0].lane === 0 || hits[0].lane === 3)
+  const path = hits[0].crossing
+  const sideSign = hits[0].lane === 3 ? 1 : -1
+  const behind = path ? path === 'under' : old * sideSign < 0
+  if (sideSwitch) turn = (behind ? -1 : 1) * sideSign * 75
   if (Math.abs(turn) === 180) turn = old < 0 ? -180 : 180
   const twist = Math.abs(turn - old)
   // A signed turn going through the back of the pad cannot be solved by
@@ -287,18 +328,20 @@ function transition(
   }
   const lateral = pos[0].includes(3) && pos[1].includes(0)
   const cross = assigned[0].includes(3) || assigned[1].includes(0)
-  const under =
-    cross &&
-    !lateral &&
-    ((assigned[0].includes(3) && pos[1].includes(2)) || (assigned[1].includes(0) && pos[0].includes(2)))
+  const under = sideSwitch
+    ? behind
+    : cross &&
+      !lateral &&
+      ((assigned[0].includes(3) && pos[1].includes(2)) ||
+        (assigned[1].includes(0) && pos[0].includes(2)))
   if (holds.some((h) => (h.lane === 0 && h.foot === 'R') || (h.lane === 3 && h.foot === 'L'))) cost += 9
   const scale = intended ? 0.22 : simple ? 2.35 : save ? 0.7 : tempo.fast ? 0.45 : 1
   if (spin != null) {
     tags.push('Spin')
     if (Math.abs(spin) === 360) turn = 0
-  } else if (cross) {
+  } else if (cross || sideSwitch) {
     tags.push(lateral ? 'Scoobie' : under ? 'Crossunder' : 'Crossover')
-    cost += (scoobyRun && !tempo.fast ? Math.max(1, scale) : scale) * (lateral ? 2 : under ? 1.3 : 1.4)
+    cost += (scoobyRun && !tempo.fast ? Math.max(1, scale) : scale) * (lateral ? 2 : 1.4)
     if (prev.last === -1 || dt > 0.65) cost += 2.1
     if (dt > 0.3 && !holds.length && !hits.some((h) => h.cue)) cost += 4
   }
@@ -376,13 +419,51 @@ export function entryRisk(rows: Row[]) {
 // Split ownership, not the scored note. For rapid side pairs under a
 // vertical freeze the departing foot reaches the second side panel and
 // the other returns to the freeze on the next open subdivision.
-function handoffs(c: Chart, time: (b: number) => number) {
+function handoffs(c: Chart, time: (b: number) => number, opts: Options) {
   const notes: Planned[] = sorted(c.notes).map((n) => ({ ...n }))
 
   const extra: Planned[] = []
   for (const h of notes) {
     if (!h.end) continue
     const run = notes.filter((n) => n.beat > h.beat && n.beat < h.end!)
+    // Trade a vertical hold on the second note of each rapid repeated pair.
+    // The scored arrow and the other foot's takeover happen together.
+    const beta = technique(c.strategies?.[Math.floor(h.beat / 4)] ?? opts.strategy) === 'Strat (Beta)'
+    const quick = (i: number) =>
+      i > 0 && i < run.length && time(run[i].beat) - time(run[i - 1].beat) < 0.14
+    const pairs =
+      beta &&
+      run.length >= 4 &&
+      run.every((n) => !n.foot && !n.end && n.lane === run[0].lane && n.lane < 4 && n.lane !== h.lane)
+        ? run.filter((_, i) => quick(i) && !quick(i - 1) && !quick(i + 1))
+        : []
+    if (h.switches !== undefined || pairs.length >= 2) {
+      const times = h.switches ?? pairs.map((n) => n.beat)
+      if (times.length) {
+        let active = h
+        h.switches = times
+        h.foot ??= h.lane < 2 ? 'L' : 'R'
+        for (const beat of times) {
+          if (
+            beat <= active.beat ||
+            beat >= h.end ||
+            notes.some((n) => n.lane === h.lane && n.beat === beat)
+          )
+            continue
+          active.release = beat
+          active = {
+            beat,
+            lane: h.lane,
+            end: h.end,
+            foot: active.foot === 'L' ? 'R' : 'L',
+            cue: 'transfer',
+            switches: times,
+          }
+          extra.push(active)
+        }
+      }
+      continue
+    }
     const sidePairs =
       (h.lane === 1 || h.lane === 2) &&
       run.length >= 4 &&
@@ -531,11 +612,11 @@ export const staminaWeights = {
   'Step-jump': 0.75,
   Jack: 0.65,
   Shock: 1.35,
-  Candle: 0.35,
+  'Vertical sweep': 0.35,
 }
 export const techniqueWeights = {
   Crossover: 0.8,
-  Crossunder: 0.75,
+  Crossunder: 0.8,
   Scoobie: 1.15,
   'Foot switch': 0.55,
   'Footswitch freeze': 0.67,
@@ -552,7 +633,7 @@ export function overLimit(row: Row, threshold = defaultThreshold, scoobie = thre
 }
 // A candle keeps the side foot in place while the other foot sweeps
 // between Up and Down. Count each completed sweep, including mirrored runs.
-function candle(rows: Row[], i: number) {
+function verticalSweep(rows: Row[], i: number) {
   if (i < 3) return false
   const run = rows.slice(i - 3, i + 1)
   if (
@@ -595,7 +676,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
     lastTurn = '',
     lastTurnTime = -Infinity
   for (const [index, row] of rows.entries()) {
-    if (candle(rows, index)) row.tags.push('Candle')
+    const sweep = verticalSweep(rows, index)
     const dt = prev ? row.time - prev.time : 1
     const tag = (s: string) => row.tags.includes(s)
     const rest = row.beat - lastScored >= 2 && !tag('Ghost step')
@@ -685,13 +766,14 @@ function assess(rows: Row[], c: Chart, opts: Options) {
             (landing
               ? tilt + 1.3 * twist
               : (compact ? 0.7 : 1.5) * tilt +
-                3.7 * Number(tag('Candle')) +
+                3.7 * Number(sweep) +
                 (turn ? 1.5 * speedScale : 0) +
                 3.1 * twist),
         )
     const follow = tag('Footswitch freeze')
       ? clamp((0.25 - (rows[index + 1]?.time ?? Infinity) + row.time) / 0.15, 0, 1)
       : 0
+    const sideSwitch = tag('Foot switch') && row.hits.some((h) => h.lane === 0 || h.lane === 3)
     const quickSwitch = tag('Foot switch') && !rest ? 0.6 * clamp((0.25 - dt) / 0.15, 0, 1) : 0
     const technical =
       row.shock || ((double || jump) && !turn && !stepJump && !fastJump && !technique)
@@ -702,6 +784,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
               1.5 * fastJump +
               follow +
               quickSwitch +
+              (sideSwitch ? 0.45 : 0) +
               1.2 * Number(stepJump) +
               sustained +
               (turn ? 0.12 * movement : 0)) *
@@ -721,7 +804,7 @@ function assess(rows: Row[], c: Chart, opts: Options) {
       0.12 * Math.max(0, speed - 2) +
       0.09 * Math.max(0, movement - 2) +
       staminaWeights['Same-foot bracket shift'] * Number(shift) +
-      staminaWeights.Candle * +tag('Candle') +
+      staminaWeights['Vertical sweep'] * +sweep +
       staminaWeights['Moving double'] * +moving +
       staminaWeights.Jack * +jack +
       staminaWeights.Jump * +jump +
@@ -825,7 +908,7 @@ function planSpins(notes: Planned[], time: (b: number) => number) {
 export function solve(c: Chart, opts = defaultOptions) {
   const timer = clock(c)
   const groups = new Map<number, Planned[]>()
-  const planned = handoffs(c, timer.time)
+  const planned = handoffs(c, timer.time, opts)
   if (opts.fun) planSpins(planned, timer.time)
   for (const n of planned) {
     if (!groups.has(n.beat)) groups.set(n.beat, [])
@@ -841,6 +924,30 @@ export function solve(c: Chart, opts = defaultOptions) {
     .sort((a, b) => a - b)
   let wall = 0
   const beats = [...groups.keys()]
+  // Recognize repeated-panel streams after applying turns. Never force
+  // a foot away from an active hold to satisfy the run.
+  for (let i = 0; i < beats.length; ) {
+    const first = groups.get(beats[i])!
+    if (first.length !== 1 || first[0].cue || first[0].lane === 4) {
+      i++
+      continue
+    }
+    let end = i + 1
+    while (end < beats.length) {
+      const next = groups.get(beats[end])!
+      if (
+        next.length !== 1 ||
+        next[0].cue ||
+        next[0].lane !== first[0].lane ||
+        beats[end] - beats[end - 1] >= 2 ||
+        timer.time(beats[end]) - timer.time(beats[end - 1]) > 0.42
+      )
+        break
+      end++
+    }
+    if (end - i > 1) for (let j = i; j < end; j++) groups.get(beats[j])![0].repeatRun = end - i
+    i = end
+  }
   const runs = markRuns([...groups.values()], timer.time)
   let states: State[] = [
     {
@@ -888,7 +995,17 @@ export function solve(c: Chart, opts = defaultOptions) {
     }
     for (const p of states)
       for (const hits of choices) {
-        const s = transition(p, hits, time, options, false, runs.has(beat), mineLanding, gallopGap)
+        const s = transition(
+          p,
+          hits,
+          time,
+          options,
+          false,
+          runs.has(beat),
+          mineLanding,
+          gallopGap,
+          timer.time,
+        )
         if (!s) continue
         const id = [
           s.row.pos[0].join(''),
@@ -902,7 +1019,17 @@ export function solve(c: Chart, opts = defaultOptions) {
     if (!next.size) {
       for (const p of states)
         for (const hits of choices) {
-          const s = transition(p, hits, time, options, true, runs.has(beat), mineLanding, gallopGap)!
+          const s = transition(
+            p,
+            hits,
+            time,
+            options,
+            true,
+            runs.has(beat),
+            mineLanding,
+            gallopGap,
+            timer.time,
+          )!
           if (!next.size || s.cost < next.get('fallback')!.cost) next.set('fallback', s)
         }
     }
@@ -915,6 +1042,19 @@ export function solve(c: Chart, opts = defaultOptions) {
     best = best.previous
   }
   rows.reverse()
+  for (const [i, r] of rows.entries())
+    if (r.tags.includes('Early release')) {
+      for (let j = i - 1; j >= 0; j--)
+        for (const h of rows[j].hits)
+          if (
+            h.end &&
+            h.end > r.beat &&
+            !h.release &&
+            r.hits.some((n) => n.foot === h.foot) &&
+            timer.time(h.end) - r.time <= 0.06
+          )
+            h.release = r.beat
+    }
   // Unwind crossed side freezes in the open space before the next note.
   // The free shoe takes the hold while the old shoe returns to center.
   for (let i = 0; i < rows.length - 1; i++) {
@@ -1017,15 +1157,33 @@ function pose(row: Row | undefined, i: number): Pose {
   const [x, y] = center(lanes)
   const cross = (i === 0 && x > 0) || (i === 1 && x < 0)
   const turn = row?.turn ?? 0
+  const side = x !== 0 && lanes.length === 1 && lanes[0] < 4
+  const swap = row?.tags.includes('Foot switch') && [0, 3].includes(row.hits[0]?.lane)
+  const depth = row?.tags.includes('Crossunder') ? 1 : -1
+  const edge = side && cross
   const angle =
     lanes.length === 2
       ? x * y > 0
         ? 45
         : -45
-      : clamp(turn * (cross ? 0.32 : 0.28) + (i === 0 ? -12 : 12), -54, 54)
+      : clamp(turn * (cross ? 0.39 : 0.28) + (i === 0 ? -12 : 12), -73, 73)
   return {
-    x: x * (lanes.length === 2 || lanes[0] >= 4 ? 1 : 0.64) + (x === 0 ? (i === 0 ? -0.15 : 0.15) : 0),
-    y: y * (lanes.length === 2 ? 1 : 0.63),
+    x: swap
+      ? side
+        ? x * 0.56
+        : Math.sign(x) * 0.08
+      : x * (lanes.length === 2 || lanes[0] >= 4 ? 1 : edge ? 0.49 : 0.58) +
+        (x === 0 ? (i === 0 ? -0.23 : 0.23) : 0),
+    y: swap
+      ? depth * (side ? 0.26 : -0.26)
+      : y * (lanes.length === 2 ? 1 : 0.53) +
+        (edge
+          ? (row?.tags.includes('Crossunder')
+              ? 1
+              : row?.tags.includes('Crossover')
+                ? -1
+                : Math.sign(turn) * x) * 0.19
+          : 0),
     angle: row?.spin != null ? row.spin + (i ? 10 : -10) : angle,
     lift: 0,
     hit: 0,
@@ -1066,7 +1224,8 @@ export function frame(rows: Row[], time: number, beat: number) {
       !row?.shock && hit?.end && (hit.release ?? hit.end) > beat && from.lanes.includes(hit.lane)
     from.hit = locked ? 1 : clamp(1 - (time - (rows[p]?.time ?? -1)) / 0.2, 0, 1)
     const until = (next?.time ?? Infinity) - time
-    const move = Math.min(0.17, (until + since) * 0.78)
+    const trading = locked && next?.hits.some((h) => h.cue === 'transfer' && h.lane === hit.lane)
+    const move = Math.min(trading ? 0.055 : 0.17, (until + since) * 0.78)
     if (row?.shock) {
       from.hit = 0
       from.lift = 0.48 * clamp(1 - since / 0.1, 0, 1)

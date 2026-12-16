@@ -168,6 +168,82 @@ export function RangeDialog({
   )
 }
 
+function HoldTools({
+  note,
+  c,
+  rows,
+  start,
+  change,
+}: {
+  note: Note
+  c: Chart
+  rows: Row[]
+  start: number
+  change: (d: Partial<Note>) => void
+}) {
+  const end = note.end!
+  const first = Math.max(start, note.beat + 1 / 48)
+  const stop = Math.min(end, start + 4)
+  const auto = rows
+    .filter(
+      (r) =>
+        r.beat > note.beat &&
+        r.beat < end &&
+        r.hits.some((h) => h.cue === 'transfer' && h.lane === note.lane),
+    )
+    .map((r) => r.beat)
+  const selected = note.switches ?? auto
+  const grid = new Set(selected.filter((b) => b >= first && b < stop))
+  for (let b = Math.ceil(first * 4) / 4; b < stop; b += 0.25) grid.add(b)
+  for (const n of c.notes) if (n.beat >= first && n.beat < stop) grid.add(n.beat)
+  const beats = [...grid].sort((a, b) => a - b)
+  function toggle(b: number) {
+    const switches = selected.includes(b)
+      ? selected.filter((x) => x !== b)
+      : [...selected, b].sort((a, b) => a - b)
+    change({ switches, rehit: false })
+  }
+  return (
+    <details className="holdTools">
+      <summary>
+        {dirs[note.lane]} · Footswitch freeze ·{' '}
+        {note.switches === undefined ? 'Auto' : selected.length ? 'Custom' : 'Keep hold'} (
+        {selected.length})
+      </summary>
+      <p>
+        Choose one or more beats in this measure. Keep hold clears all markers on this freeze. Each
+        marker hands the hold to the other foot. A dot marks a simultaneous tap. Pin the starting foot on
+        the hold head.
+      </p>
+      <div className="line">
+        <button onClick={() => change({ switches: undefined, rehit: false })}>Auto</button>
+        <button onClick={() => change({ switches: [], rehit: false })}>Keep hold</button>
+      </div>
+      <div className="freezeSlots">
+        {beats.map((b) => {
+          const notes = c.notes.filter((n) => n.beat === b)
+          const active = selected.includes(b)
+          const blocked =
+            notes.length > 1 ||
+            notes.some((n) => n.lane === 4 || n.lane === note.lane) ||
+            c.notes.some((n) => n !== note && n.end && n.beat <= b && n.end > b)
+          return (
+            <button
+              key={b}
+              disabled={!active && (blocked || selected.length >= 64)}
+              aria-pressed={active}
+              onClick={() => toggle(b)}
+            >
+              {+(b - start + 1).toFixed(3)}
+              {notes.length ? ' •' : ''}
+            </button>
+          )
+        })}
+      </div>
+    </details>
+  )
+}
+
 export function Editor({
   reverse,
   c,
@@ -194,7 +270,7 @@ export function Editor({
   const [error, setError] = useState('')
   const start = (m - c.first) * 4,
     last = c.first + totalBeats(c) / 4 - 1
-  const { section, tag, effort } = sectionInfo(rows, start, start + 4)
+  const { section, tag, summary, effort } = sectionInfo(rows, start, start + 4)
   function edit(n: Note, d: Partial<Note> | null) {
     const notes = c.notes.flatMap((o) =>
       o.beat === n.beat && o.lane === n.lane ? (d ? [{ ...o, ...d }] : []) : [o],
@@ -241,7 +317,7 @@ export function Editor({
         </div>
         <p>
           {section.length
-            ? tag + ' · peak effort ' + effort + '/10 · ' + hint[tag]
+            ? summary + ' · peak effort ' + effort + '/10 · ' + hint[tag]
             : 'No notes here yet.'}
         </p>
         <MeasureWindow
@@ -270,6 +346,18 @@ export function Editor({
           Choose L or R to lock a foot. Auto lets the planner adapt the surrounding steps. A positive
           hold length is in beats.
         </p>
+        {c.notes
+          .filter((n) => n.end && n.beat < start + 4 && n.end > start)
+          .map((n) => (
+            <HoldTools
+              key={n.beat + ':' + n.lane}
+              note={n}
+              start={start}
+              rows={rows}
+              c={c}
+              change={(d) => edit(n, d)}
+            />
+          ))}
         <div className="editorTable">
           <div className="editrow small">
             <span>Beat</span>
@@ -384,23 +472,32 @@ export function Editor({
                                     .map((m) => m.beat),
                                 )
                               : undefined
-                            if (n.end !== end) edit(n, { end })
+                            if (n.end !== end)
+                              edit(n, {
+                                end,
+                                switches: end ? n.switches?.filter((b) => b < end) : undefined,
+                                rehit: false,
+                              })
                             e.target.value = String(end ? end - n.beat : 0)
                           }}
                         />
-                        {n.end && (
-                          <label className="relift">
-                            <input
-                              type="checkbox"
-                              checked={!!n.rehit}
-                              onChange={(e) => edit(n, { rehit: e.target.checked })}
-                            />
-                            Footswitch freeze
-                          </label>
-                        )}
+                        {(n.lane === 0 || n.lane === 3) &&
+                          c.notes[c.notes.indexOf(n) - 1]?.lane === n.lane && (
+                            <select
+                              aria-label="Side footswitch path"
+                              value={n.crossing ?? ''}
+                              onChange={(e) =>
+                                edit(n, { crossing: (e.target.value || undefined) as Note['crossing'] })
+                              }
+                            >
+                              <option value="">Auto path</option>
+                              <option value="over">Crossover</option>
+                              <option value="under">Crossunder</option>
+                            </select>
+                          )}
                       </div>
                       <span className={r.issue ? 'warntext' : 'small'}>
-                        {r.issue || r.tags.join(' · ') || 'Alternate'}
+                        {r.issue || r.tags.join(' · ') || 'Static'}
                       </span>
                       <button
                         className="icon"

@@ -121,7 +121,7 @@ export function parseSM(text: string, filename = 'Untitled.sm') {
               }
               if (holds.size + [...row].filter((v) => v === '1').length > 2)
                 warnings.add(
-                  'Some rows require three or four panels. Try enabling brackets and review any flagged steps.',
+                  'Some rows require three or four panels. The planner allows required brackets. Review flagged steps.',
                 )
               if (notes.length + mines.length > 6000) throw Error('Chart exceeds 6,000 notes and mines.')
             }

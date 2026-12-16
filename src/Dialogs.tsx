@@ -13,6 +13,7 @@ import {
   Timing,
   strategies,
   thresholds,
+  defaultSideSwitch,
   thresholdFor,
   scoobieFor,
   totalBeats,
@@ -444,10 +445,11 @@ export function Techniques({
               <span>
                 {
                   [
-                    'Alternate through hard turns, scoobies and foot switches.',
+                    'Follow hard turns and scoobies while alternating feet.',
                     'Use your speed threshold to simplify slower patterns.',
                     'Avoid tricky turns and switches unless repeating a foot gets too fast.',
                     'Reduce travel and jumping. Use heel-toe brackets when enabled. Accuracy may suffer.',
+                    'Try more foot switches on repeated taps and trade holds during fast pairs.',
                   ][i]
                 }
               </span>
@@ -538,59 +540,118 @@ export function Settings({
     set({ ...o, strategy, thresholds: limits, scoobies })
   }
   const [labelDraft, changeLabels] = useState(labels)
+  const [extras, setExtras] = useState(false)
+  const limit = o.sideSwitch ?? defaultSideSwitch
 
   return (
     <Modal title="Footwork settings" close={close}>
-      <h3>Preferred techniques</h3>
-      <p>
-        Set the eighth-note BPM where you prefer alternating feet. Unlock Scoobie to double step those
-        patterns at higher speeds. Moving a slider selects that playstyle.
-      </p>
-
-      <Techniques
-        value={o.strategy}
-        options={o}
-        adjust={adjust}
-        change={(strategy) => set({ ...o, strategy: strategy ?? 'Play as intended' })}
-      />
-      <div className="setting">
-        <button className="bare" onClick={() => adjust(o.strategy, thresholds[o.strategy], 'reset')}>
-          Reset {o.strategy} to {thresholds[o.strategy]} BPM
+      <div className="line footTabs" role="group" aria-label="Footwork settings sections">
+        <button aria-pressed={!extras} onClick={() => setExtras(false)}>
+          Playstyle
         </button>
-        <ThresholdGuide reverse={reverse} settings threshold={thresholdFor(o)} />
-        <ThresholdGuide reverse={reverse} settings scooby threshold={scoobieFor(o)} />
+        <button aria-pressed={extras} onClick={() => setExtras(true)}>
+          Options
+        </button>
       </div>
-      <div className="setting">
-        <label>
-          <input
-            type="checkbox"
-            checked={o.brackets}
-            onChange={(e) => set({ ...o, brackets: e.target.checked })}
+      {!extras ? (
+        <>
+          <h3>Preferred techniques</h3>
+          <p>
+            Set the eighth-note BPM where you prefer alternating feet. Unlock Scoobie to double step
+            those patterns at higher speeds. Moving a slider selects that playstyle.
+          </p>
+
+          <Techniques
+            value={o.strategy}
+            options={o}
+            adjust={adjust}
+            change={(strategy) => set({ ...o, strategy: strategy ?? 'Play as intended' })}
           />
-          Allow brackets
-        </label>
-        <p>Press two adjacent panels at the same time with the heel and toe of one foot.</p>
-      </div>
-      <div className="setting">
-        <label>
-          <input type="checkbox" checked={labelDraft} onChange={(e) => changeLabels(e.target.checked)} />
-          Show foot labels on notes
-        </label>
-      </div>
-      <div className="setting">
-        <label>
-          <input
-            type="checkbox"
-            checked={!!o.ghosts}
-            onChange={(e) => set({ ...o, ghosts: e.target.checked })}
-          />{' '}
-          Ghost steps · Beta
-        </label>
-        <p>
-          Purple cues suggest extra taps to keep time during breaks. These taps do not affect the chart
-          count.
-        </p>
-      </div>
+          <div className="setting">
+            <button className="bare" onClick={() => adjust(o.strategy, thresholds[o.strategy], 'reset')}>
+              Reset {o.strategy} to {thresholds[o.strategy]} BPM
+            </button>
+            <ThresholdGuide reverse={reverse} settings threshold={thresholdFor(o)} />
+            <ThresholdGuide reverse={reverse} settings scooby threshold={scoobieFor(o)} />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="setting">
+            <label>
+              Left / Right footswitch · {limit} BPM
+              <input
+                aria-label="Left and right footswitch threshold"
+                type="range"
+                min="80"
+                max="500"
+                step="5"
+                value={limit}
+                onChange={(e) => set({ ...o, sideSwitch: +e.target.value })}
+              />
+            </label>
+            <div className="pairExample">
+              <div
+                className="pairNotes"
+                style={{ flexDirection: reverse ? 'column-reverse' : 'column' }}
+              >
+                <ArrowIcon lane={0} beat={0} />
+                <ArrowIcon lane={0} beat={0.5} />
+              </div>
+              <div>
+                At {limit} BPM, would you switch feet on two Left eighth notes{' '}
+                {Math.round(30000 / limit)} ms apart?
+                <p>
+                  Raise this if you prefer tapping twice with the same foot. Lower it to switch sooner.
+                  Up and Down are easier to share. Long fast runs still alternate, and Strat tries
+                  switches more often.
+                </p>
+              </div>
+            </div>
+            <button className="bare" onClick={() => set({ ...o, sideSwitch: defaultSideSwitch })}>
+              Reset to {defaultSideSwitch} BPM
+            </button>
+          </div>
+          <div className="setting">
+            <label>
+              <input
+                type="checkbox"
+                checked={o.brackets}
+                onChange={(e) => set({ ...o, brackets: e.target.checked })}
+              />
+              Allow brackets
+            </label>
+            <p>
+              By default, bracket only when at least three panels need pressure at once. Enable this to
+              use heel and toe for two adjacent arrows too.
+            </p>
+          </div>
+          <div className="setting">
+            <label>
+              <input
+                type="checkbox"
+                checked={labelDraft}
+                onChange={(e) => changeLabels(e.target.checked)}
+              />
+              Show foot labels on notes
+            </label>
+          </div>
+          <div className="setting">
+            <label>
+              <input
+                type="checkbox"
+                checked={!!o.ghosts}
+                onChange={(e) => set({ ...o, ghosts: e.target.checked })}
+              />{' '}
+              Ghost steps · Beta
+            </label>
+            <p>
+              Purple cues suggest extra taps to keep time during breaks. These taps do not affect the
+              chart count.
+            </p>
+          </div>
+        </>
+      )}
       <div className="actions">
         <button
           className="primary"
@@ -634,11 +695,12 @@ export function Help({ close }: { close: () => void }) {
         short freeze arrows on one panel are a cue to switch feet.
       </p>
       <p>
-        <strong>Footswitch freeze</strong> means release a hold and press it with the other foot at the
-        mint marker. A purple <strong>ghost step</strong> is an optional rhythm tap. A red ×{' '}
-        <strong>mine</strong> means keep both feet off the marked panel. Jump over a short row of four
-        mines and land on the next step. You can stay turned and use the same foot again. A{' '}
-        <strong>shock</strong> means clear all four arrows. Move both feet to the center until it passes.
+        <strong>Footswitch freeze</strong> means transfer pressure to the other foot at the mint marker.
+        Choose transfer beats in the chart editor, including beats with another tap. A purple{' '}
+        <strong>ghost step</strong> is an optional rhythm tap. A red × <strong>mine</strong> means keep
+        both feet off the marked panel. Jump over a short row of four mines and land on the next step.
+        You can stay turned and use the same foot again. A <strong>shock</strong> means clear all four
+        arrows. Move both feet to the center until it passes.
       </p>
       <p>
         The planner compares entries and exits across the whole chart. It favors alternating at speed and
@@ -652,8 +714,9 @@ export function Help({ close }: { close: () => void }) {
         returns to the start. Use Loop to repeat a section, or save it to Review deck.
       </p>
       <p className="small">
-        Song audio and art stay in this browser. The step sound button toggles a recorded clap
-        separately.
+        If the song sounds early, press + to delay it. If it sounds late, press − to play it earlier.
+        Each press changes all songs by 5 ms. Reset restores the file timing. Imported song audio and art
+        stay in this browser. The step sound button toggles a recorded clap separately.
       </p>
     </Modal>
   )

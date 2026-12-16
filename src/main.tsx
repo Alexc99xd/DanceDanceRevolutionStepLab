@@ -160,7 +160,7 @@ function App() {
         music: prefix + '-music.ogg',
       }
     : localMedia
-  const [volume, setVolume] = useStored('volume', () => 0.75)
+  const [volume, setVolume] = useStored('volume', () => 0.5)
   useEffect(() => {
     if (music.current) music.current.volume = volume
   }, [volume, media.music])

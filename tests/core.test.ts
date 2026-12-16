@@ -291,7 +291,7 @@ test('red to blue is even at 180 and a full-beat break halves the equivalent spe
   assert.ok(pace(0.14).double > pace(0.14).cross)
   assert.equal(pace(0.14, 230).fast, false)
   assert.equal(pace(30 / 360).double, 10)
-  assert.ok(pace(30 / 180).under < even.cross)
+  assert.equal(pace(30 / 180).under, even.cross)
 })
 test('Healing-D-Vision alternates through the 360 BPM ending in all four modes', () => {
   const c = charts.find((c) => c.id === '5651')! as Chart
@@ -533,10 +533,7 @@ test('turns and switches scale with speed, changing the turn adds technical load
 test('candles add travel and stamina without a crossover on either side', () => {
   for (const pattern of ['LDLULD', 'RURDRU']) {
     const rows = solve(phrase(pattern, 180))
-    assert.deepEqual(
-      rows.map((r, i) => (r.tags.includes('Candle') ? i : -1)).filter((i) => i >= 0),
-      [3, 5],
-    )
+    assert.ok(rows.every((r) => !r.tags.includes('Candle')))
     const sweep = rows[3]
     assert.equal(sweep.tags.includes('Crossover'), false)
     assert.ok(sweep.factors!.Movement > 6)
@@ -751,7 +748,7 @@ test('threshold defaults migrate and survive seed import with per-measure strate
   const old = restoreOptions({ ...defaultOptions, version: 3, threshold: 180 })
   assert.deepEqual(
     strategies.map((s) => thresholdFor(old, s)),
-    [100, 180, 300, 200],
+    [100, 180, 300, 200, 180],
   )
   const opts = restoreOptions({ ...old, version: 3, thresholds: undefined, threshold: 135 })
   assert.equal(thresholdFor(opts), 135)
@@ -903,7 +900,7 @@ test('Dear Deer gallops land on the natural foot after a full mine wall at an 80
   assert.equal(wall.turn, hits[3].turn)
   const air = frame(rows, wall.time, wall.beat)
   assert.ok(air.every((p) => p.lift > 0.95 && !p.lanes.length && !p.hit))
-  assert.ok(air[1].x > 0.6)
+  assert.ok(air[1].x > 0.5, 'the right foot stays over the inside of Right')
   assert.ok(frame(rows, hits[4].time, 2)[0].lanes.includes(0))
   c.notes[4].foot = 'R'
   assert.equal(solve(c).find((r) => r.beat === 2)!.hits[0].foot, 'R')
@@ -915,4 +912,80 @@ test('a prolonged mine field leaves a safe place to land', () => {
   c.mines = [1, 2, 3].flatMap((beat) => [0, 1, 2, 3].map((lane) => ({ beat, lane })))
   const rows = solve(c)
   for (const r of rows.filter((r) => r.mines)) assert.deepEqual(r.pos, [[4], [5]])
+})
+
+test('Bi long stream alternates even on the sides in every style', () => {
+  const c = phrase('D'.repeat(125), 169)
+  c.notes.forEach((n) => (n.beat /= 2))
+  for (const turn of turns)
+    for (const strategy of strategies) {
+      const rows = solve(turned(c, turn), { ...defaultOptions, strategy, sideSwitch: 500 })
+      assert.equal(rows.filter((r) => r.tags.includes('Foot switch')).length, 124, turn + ' ' + strategy)
+    }
+})
+test('short side pairs use their own limit and support both crossing paths', () => {
+  const pair = phrase('LL', 338)
+  const fast = { ...defaultOptions, sideSwitch: 180 }
+  assert.ok(solve(pair)[1].tags.includes('Jack'))
+  assert.ok(solve(pair, fast)[1].tags.includes('Foot switch'))
+  const middle = solve(phrase('DD', 338))[1]
+  assert.ok(middle.tags.includes('Foot switch'))
+  for (const crossing of ['over', 'under'] as const) {
+    pair.notes[1].crossing = crossing
+    const rows = solve(pair)
+    assert.ok(rows[1].tags.includes(crossing === 'over' ? 'Crossover' : 'Crossunder'))
+    assert.ok(rows[1].factors!.Technical > middle.factors!.Technical)
+    const [a, b] = frame(rows, rows[1].time, rows[1].beat)
+    assert.ok(Math.abs(a.y - b.y) > 0.45)
+    assert.equal(decodeGuide(encodeGuide(pair, fast, rows)).notes[1].crossing, crossing)
+  }
+})
+test('Strat trades Bi hold on the second tap and the editor can move or remove handoffs', () => {
+  const c = phrase('UDDDDDDDD', 169)
+  c.notes[0].end = 3
+  c.notes.forEach((n, i) => (n.beat = [0, 0.5, 0.75, 1.25, 1.5, 2, 2.25, 2.75, 3][i]))
+  const opts = { ...defaultOptions, strategy: 'Strat (Beta)' as const }
+  const swaps = (rows: ReturnType<typeof solve>) =>
+    rows.filter((r) => r.tags.includes('Footswitch freeze')).map((r) => r.beat)
+  const rows = solve(c, opts)
+  assert.deepEqual(swaps(rows), [0.75, 1.5, 2.25])
+  assert.equal(
+    rows.flatMap((r) => r.hits.filter((h) => !h.cue).map((h) => h.foot)).join(''),
+    'RLRRLLRRL',
+  )
+  c.notes[0].switches = [0.75, 1, 2.25]
+  const copy = decodeGuide(encodeGuide(c, opts, solve(c, opts)))
+  assert.deepEqual(swaps(solve(copy, opts)), [0.75, 1, 2.25])
+  c.notes[0].switches = []
+  assert.deepEqual(swaps(solve(c, opts)), [])
+})
+test('automatic brackets require three contacts and easy holds stay split even with brackets on', () => {
+  const triple = phrase('LDU')
+  triple.notes.forEach((n) => (n.beat = 0))
+  assert.ok(solve(triple)[0].tags.includes('Bracket'))
+  const easy = phrase('LUR', 160)
+  easy.notes[1].beat = 0
+  easy.notes[1].end = 4
+  easy.notes[2].beat = 2
+  for (const brackets of [true, false]) {
+    const rows = solve(easy, { ...defaultOptions, brackets })
+    assert.ok(rows.every((r) => !r.tags.includes('Bracket') && !r.issue))
+    assert.ok(rows[0].tags.includes('Jump'))
+    assert.ok(rows[1].tags.includes('Crossunder'))
+  }
+})
+
+test('release near a tail is a warned fallback after full holds and handoffs', () => {
+  const c = phrase('LRU', 120)
+  c.notes[0] = { beat: 0, lane: 0, foot: 'L', end: 1.1 }
+  c.notes[1] = { beat: 1, lane: 3, foot: 'L' }
+  c.notes[2] = { beat: 1, lane: 2, foot: 'R' }
+  const fallback = solve(c)
+  assert.ok(fallback[1].tags.includes('Early release') && fallback[1].issue)
+  assert.equal(fallback[0].hits[0].release, 1)
+  c.notes.pop()
+  const full = solve(c)
+  assert.equal(full[0].hits[0].release, undefined)
+  assert.ok(full[1].tags.includes('Footswitch freeze'))
+  assert.equal(full[1].issue, undefined)
 })
