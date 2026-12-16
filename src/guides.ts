@@ -5,6 +5,7 @@ import {
   sorted,
   defaultThreshold,
   defaultSideSwitch,
+  defaultVerticalSwitch,
   thresholdFor,
   scoobieFor,
   strategies,
@@ -139,6 +140,7 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
     o &&
       (o.strategy === 'Double step' || strategies.includes(o.strategy)) &&
       num(o.sideSwitch ?? defaultSideSwitch, 80, 500) &&
+      num(o.verticalSwitch ?? defaultVerticalSwitch, 80, 600) &&
       num(o.threshold ?? defaultThreshold, 80, 350) &&
       [o.thresholds, o.scoobies].every(
         (values) =>
@@ -161,6 +163,7 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
     ghosts: !!o.ghosts,
     brackets: !!o.brackets,
     sideSwitch: o.sideSwitch,
+    verticalSwitch: o.verticalSwitch,
   }
   const mines: Chart['mines'] = d.mines
   if (mines !== undefined) {
@@ -213,6 +216,7 @@ export function routeKey(c: Chart, o: Options) {
     o.strategy,
     o.brackets,
     o.sideSwitch ?? defaultSideSwitch,
+    o.verticalSwitch ?? defaultVerticalSwitch,
     !!o.fun,
     !!o.ghosts,
     strategies.map((s) => [thresholdFor(o, s), scoobieFor(o, s)]),

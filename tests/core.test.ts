@@ -946,12 +946,35 @@ test('pad mirrors vertical landings and keeps crossed shoes above or below cente
     }
   }
 })
+test('Up and Down use a saved eighth-note limit only in supported playstyles', () => {
+  for (const strategy of strategies) {
+    for (const pattern of ['UU', 'DD']) {
+      const pair = (bpm: number, verticalSwitch?: number) =>
+        solve(phrase(pattern, bpm), { ...defaultOptions, strategy, verticalSwitch })[1].tags
+      if (strategy === 'Least technical' || strategy === 'Preserve stamina') {
+        assert.deepEqual(pair(338, 80), pair(338, 600))
+        continue
+      }
+      assert.ok(pair(350).includes('Jack'))
+      assert.ok(pair(355).includes('Foot switch'))
+      assert.ok(pair(338, 300).includes('Foot switch'))
+      assert.ok(pair(600, 600).includes('Jack'))
+    }
+  }
+  const c = phrase('UU', 400)
+  const opts = { ...defaultOptions, verticalSwitch: 600 }
+  const copy = decodeGuide(encodeGuide(c, opts, solve(c, opts)))
+  assert.equal(copy.settings?.verticalSwitch, 600)
+  assert.ok(solve(copy, copy.settings)[1].tags.includes('Jack'))
+  c.strategies = { 0: 'Least technical' }
+  assert.ok(solve(c, opts)[1].tags.includes('Foot switch'))
+})
 test('short side pairs use their own limit and support both crossing paths', () => {
   const pair = phrase('LL', 338)
   const fast = { ...defaultOptions, sideSwitch: 180 }
   assert.ok(solve(pair)[1].tags.includes('Jack'))
   assert.ok(solve(pair, fast)[1].tags.includes('Foot switch'))
-  const middle = solve(phrase('DD', 338))[1]
+  const middle = solve(phrase('DD', 338), { ...fast, verticalSwitch: 300 })[1]
   assert.ok(middle.tags.includes('Foot switch'))
   for (const crossing of ['over', 'under'] as const) {
     pair.notes[1].crossing = crossing

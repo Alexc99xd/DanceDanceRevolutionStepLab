@@ -14,6 +14,8 @@ import {
   strategies,
   thresholds,
   defaultSideSwitch,
+  defaultVerticalSwitch,
+  usesVerticalSwitch,
   thresholdFor,
   scoobieFor,
   totalBeats,
@@ -542,6 +544,8 @@ export function Settings({
   const [labelDraft, changeLabels] = useState(labels)
   const [extras, setExtras] = useState(false)
   const limit = o.sideSwitch ?? defaultSideSwitch
+  const vertical = o.verticalSwitch ?? defaultVerticalSwitch
+  const disabled = !usesVerticalSwitch(o.strategy)
 
   return (
     <Modal title="Footwork settings" close={close}>
@@ -603,13 +607,59 @@ export function Settings({
                 {Math.round(30000 / limit)} ms apart?
                 <p>
                   Raise this if you prefer tapping twice with the same foot. Lower it to switch sooner.
-                  Up and Down are easier to share. Long fast runs still alternate, and Strat tries
-                  switches more often.
+                  Long fast runs still alternate, and Strat tries switches more often.
                 </p>
               </div>
             </div>
             <button className="bare" onClick={() => set({ ...o, sideSwitch: defaultSideSwitch })}>
               Reset to {defaultSideSwitch} BPM
+            </button>
+          </div>
+          <div className="setting">
+            <label>
+              Up / Down footswitch · {vertical} BPM
+              <input
+                aria-label="Up and down footswitch threshold"
+                aria-describedby="verticalSwitchHelp"
+                type="range"
+                min="80"
+                max="600"
+                step="5"
+                value={vertical}
+                disabled={disabled}
+                onChange={(e) => set({ ...o, verticalSwitch: +e.target.value })}
+              />
+            </label>
+            <div className="pairExample" id="verticalSwitchHelp">
+              <div
+                className="pairNotes"
+                style={{ flexDirection: reverse ? 'column-reverse' : 'column' }}
+              >
+                <ArrowIcon lane={2} beat={0} />
+                <ArrowIcon lane={2} beat={0.5} />
+              </div>
+              {disabled ? (
+                <div>
+                  {o.strategy} chooses when to switch feet automatically to
+                  {o.strategy === 'Least technical' ? ' simplify footwork' : ' reduce movement'}. Your Up
+                  / Down setting is saved for other playstyles.
+                </div>
+              ) : (
+                <div>
+                  At {vertical} BPM, two Up eighth notes are {Math.round(30000 / vertical)} ms apart.
+                  <p>
+                    Above this speed, favor switching feet on repeated Up or repeated Down taps. Long
+                    fast runs still alternate.
+                  </p>
+                </div>
+              )}
+            </div>
+            <button
+              className="bare"
+              disabled={disabled}
+              onClick={() => set({ ...o, verticalSwitch: defaultVerticalSwitch })}
+            >
+              Reset to {defaultVerticalSwitch} BPM
             </button>
           </div>
           <div className="setting">

@@ -57,6 +57,7 @@ export type Options = {
   strategy: Strategy
   brackets: boolean
   sideSwitch?: number
+  verticalSwitch?: number
   version?: number
   ghosts?: boolean
   threshold?: number // Legacy shared setting in older seeds
@@ -66,6 +67,10 @@ export type Options = {
   fun?: boolean
 }
 export const defaultSideSwitch = 340
+export const defaultVerticalSwitch = 350
+export function usesVerticalSwitch(mode: Strategy) {
+  return mode !== 'Least technical' && mode !== 'Preserve stamina'
+}
 export const defaultThreshold = 180
 export const thresholds: Record<Strategy, number> = {
   'Play as intended': 100,

@@ -9,6 +9,8 @@ import {
   defaultOptions,
   defaultThreshold,
   defaultSideSwitch,
+  defaultVerticalSwitch,
+  usesVerticalSwitch,
   thresholdFor,
   scoobieFor,
   technique,
@@ -251,6 +253,11 @@ function transition(
     const side = hits[0].lane === 0 || hits[0].lane === 3
     const run = hits[0].repeatRun ?? 0
     const limit = opts.sideSwitch ?? defaultSideSwitch
+    // A freeze handoff can release the held foot on the second tap.
+    // Leave that pair to the hold planner even when holds is now empty.
+    const verticalRepeat =
+      samePanel && !side && run >= 2 && run < 8 && !prev.holds.length && usesVerticalSwitch(mode)
+    const switchVertical = tempo.rate > (opts.verticalSwitch ?? defaultVerticalSwitch) + 1e-6
     if (prev.last === last) {
       tags.push('Double step')
       if (samePanel) {
@@ -261,9 +268,10 @@ function transition(
         if (run >= 8 && !holds.length && !prev.holds.length && !forced) return
         if (hits[0].crossing && !forced) return
         if (marked) cost += 48
+        else if (verticalRepeat) cost += switchVertical ? 10 : 0.4
         else if (side && run === 2) cost += tempo.rate > limit ? 10 : 0.4
         else cost += Math.max(0, (0.17 - dt) * (save ? 78 : 55))
-        if (strat && !holds.length) cost += 5
+        if (strat && !holds.length && !verticalRepeat) cost += 5
       } else {
         // A foot already at its panel need only lift and tap. Moving
         // between panels in one short interval is substantially harder.
@@ -283,6 +291,7 @@ function transition(
       }
     } else if (samePanel) {
       tags.push('Foot switch')
+      if (verticalRepeat && !switchVertical) cost += 6
       if (side && run < 8) cost += tempo.rate <= limit ? (strat ? 1.5 : 6) : 0.8
       if (strat) cost -= 1.2
       // A short pair after a longer gap can switch feet on landing.
