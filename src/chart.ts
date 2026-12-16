@@ -15,6 +15,8 @@ export type Chart = {
   bpm: number
   offset?: number
   mediaId?: string
+  pack?: string
+  alias?: string
   events: Timing[]
   source: string
   warnings?: string[]

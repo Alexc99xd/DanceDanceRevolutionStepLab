@@ -37,13 +37,24 @@ import {
   technique,
 } from './chart'
 import { current, solve } from './solver'
-import samples from './samples.json'
+
 import { Deck, Editor, RangeDialog } from './Learn'
 import { type Card, restoreCards } from './review'
 import { Player, Overview, Playback, Range } from './Practice'
 import { Import, TimingForm, Settings, Help, Library } from './Dialogs'
 
-const defaults = (samples as Chart[]).sort((a, b) => Number(b.id === '5650') - Number(a.id === '5650'))
+let defaults: Chart[] = []
+const demo: Chart = {
+  id: 'demo',
+  title: 'Practice',
+  artist: '',
+  level: '',
+  first: 1,
+  bpm: 120,
+  events: [],
+  source: 'Example',
+  notes: [0, 1, 2, 3].map((lane, beat) => ({ lane, beat })),
+}
 type ModalType = 'seed' | 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
 const pages = ['Practice', 'Chart editor', 'Review deck', 'Scoring']
 const icons = [PlayCircle, Grid2X2, Layers, ChartNoAxesColumn]
@@ -66,29 +77,19 @@ function useStored<T>(key: string, initial: () => T, migrate?: (saved: T) => T) 
   return [v, set] as const
 }
 function App() {
-  // Add newly bundled charts without overwriting local edits or reviews.
-  const added = useRef<Chart[]>([])
   const [charts, setCharts] = useStored<Chart[]>(
     'charts',
     () => defaults,
     (saved) => {
-      added.current = defaults.filter((d) => !saved.some((s) => s.id === d.id))
+      const ids = new Set(defaults.map((d) => d.id))
+      const personal = saved.filter(
+        (a) =>
+          !/^(56\d\d|bi|endymion|para|ranbu|demo)(~|$)/.test(a.id) &&
+          (!a.pack || defaults[0].id === 'demo' || ids.has(a.baseId ?? a.id)),
+      )
       return [
-        ...saved.map((old) => {
-          const sample = defaults.find((d) => d.id === old.id)
-          if (saved.some((a) => a.id === '5657') || !sample || !['5649', '5655'].includes(old.id))
-            return old
-          const short = new Set(
-            sample.notes.filter((n) => n.end && n.end - n.beat <= 0.1).map((n) => n.beat + ':' + n.lane),
-          )
-          return {
-            ...old,
-            notes: old.notes.map((n) =>
-              !n.end && short.has(n.beat + ':' + n.lane) ? { ...n, end: n.beat + 1 / 16 } : n,
-            ),
-          }
-        }),
-        ...added.current,
+        ...defaults.map((d) => personal.find((a) => a.id === d.id) ?? d),
+        ...personal.filter((a) => !ids.has(a.id)),
       ]
     },
   )
@@ -150,7 +151,19 @@ function App() {
   const { beat, bpm } = timer.at(time)
   const m = measure(c, Math.min(beat, totalBeats(c) - 0.001))
   const pendingMedia = useRef<Media>()
-  const media = useSongMedia(c.mediaId)
+  const localMedia = useSongMedia(c.mediaId)
+  const prefix = './guides/' + c.pack
+  const media = c.pack
+    ? {
+        cover: prefix + '-cover.png',
+        background: prefix + '-background.png',
+        music: prefix + '-music.ogg',
+      }
+    : localMedia
+  const [volume, setVolume] = useStored('volume', () => 0.75)
+  useEffect(() => {
+    if (music.current) music.current.volume = volume
+  }, [volume, media.music])
   const music = useRef<HTMLAudioElement>(null)
   const [muted, setMuted] = useState(false)
   const offset = c.offset ?? 0
@@ -191,26 +204,29 @@ function App() {
     const j = delta > 0 ? i + 1 : i >= 0 && time - rows[i].time > 0.01 ? i : i - 1
     seek(j < 0 ? 0 : j >= rows.length ? timer.duration : rows[j].time)
   }
-  function beep(high: boolean) {
-    if (!audio.current) return
-    const ctx = audio.current,
-      o = ctx.createOscillator(),
-      v = ctx.createGain()
-    o.frequency.value = high ? 1320 : 930
-    v.gain.setValueAtTime(0.105, ctx.currentTime)
-    v.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065)
-    o.connect(v)
-    v.connect(ctx.destination)
-    o.start()
-    o.stop(ctx.currentTime + 0.07)
+  const clap = useRef<AudioBuffer>()
+  function beep() {
+    const ctx = audio.current
+    if (!ctx || !clap.current) return
+    const source = ctx.createBufferSource()
+    source.buffer = clap.current
+    source.connect(ctx.destination)
+    source.start()
   }
-  function clickTrack() {
-    if (!sound) {
-      audio.current ??= new AudioContext()
-      audio.current.resume()
-      beep(false)
+  async function clickTrack() {
+    if (sound) {
+      setSound(false)
+      return
     }
-    setSound(!sound)
+    try {
+      const ctx = (audio.current ??= new AudioContext())
+      await ctx.resume()
+      clap.current ??= await ctx.decodeAudioData(await (await fetch('./clap.wav')).arrayBuffer())
+      beep()
+      setSound(true)
+    } catch {
+      notify('Could not load step sounds.')
+    }
   }
   useEffect(() => {
     if (!playing) return
@@ -239,7 +255,7 @@ function App() {
           (i !== current(rows, last.current) || last.current === 0) &&
           t - rows[i].time < 0.12
         )
-          beep(rows[i].beat % 1 === 0)
+          beep()
       }
       last.current = Math.min(t, timer.duration)
       setTime(last.current)
@@ -473,8 +489,22 @@ function App() {
             {scoobieFor(opts, c.strategies?.[m - c.first])} BPM
           </small>
           {media.music && (
-            <label className="musicToggle">
-              <input type="checkbox" checked={!muted} onChange={() => setMuted(!muted)} /> Song audio
+            <div className="musicToggle">
+              <label>
+                <input type="checkbox" checked={!muted} onChange={() => setMuted(!muted)} /> Song audio
+              </label>
+              <input
+                type="range"
+                aria-label="Song volume"
+                min="0"
+                max="100"
+                value={Math.round(volume * 100)}
+                onChange={(e) => {
+                  setMuted(false)
+                  setVolume(+e.target.value / 100)
+                }}
+              />
+              <output>{Math.round(volume * 100)}%</output>
               <audio
                 key={media.music}
                 ref={music}
@@ -484,7 +514,7 @@ function App() {
                 onLoadedMetadata={() => syncMusic(last.current, playing)}
                 onError={() => notify('This browser cannot decode the song audio.')}
               />
-            </label>
+            </div>
           )}
         </div>
         {page === 3 && (
@@ -652,4 +682,13 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+async function start() {
+  try {
+    const res = await fetch('./guides/catalog.json', { cache: 'no-cache' })
+    if (res.ok) defaults = await res.json()
+  } catch {}
+  if (!defaults.length) defaults = [demo]
+  defaults.sort((a, b) => Number(b.id === '5650') - Number(a.id === '5650'))
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+start()

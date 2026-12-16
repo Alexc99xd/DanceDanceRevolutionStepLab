@@ -10,7 +10,7 @@ Use Node.js 22 and npm. On Windows, double-click **Start StepLab.cmd**. It insta
 
 - Click the song title to search by song, artist or guide name. The library sorts by level and filters by level, difficulty and folder (source, imports, seeds or community). It contains the supplied songs, not a full DDR catalog.
 - **Turn** offers Normal, Mirror (swap Left and Right only), Left (90° counterclockwise) and Right (90° clockwise). Each variation gets its own footwork, edits and review cards. New turns use the normal chart when available. Existing turns keep their own edits. The first visit opens AFRONOVA at measure 19. Use Home to start from the beginning.
-- Space starts or pauses. Left and right arrows move one step. Hold Shift with a horizontal arrow to seek five seconds. Select a measure to seek there or **Loop** a range. Sound provides synthesized taps. The app includes no music or videos.
+- Space starts or pauses. Left and right arrows move one step. Hold Shift with a horizontal arrow to seek five seconds. Select a measure to seek there or **Loop** a range. The hand button toggles the supplied clap, trimmed to 200 ms. Song volume is independent and saved in this browser.
 - **Pad view** shows foot placement. **Bar view** shows the turn from behind. Cyan means left foot and pink means right. Switch between upscroll and downscroll to change the direction of the viewer and overview. **Scroll speed** changes spacing in 0.05× steps through 10×. Playback speed controls the clock independently.
 - In **Chart overview**, red arrows land on beats, blue on eighths and yellow on sixteenths. Green covers other subdivisions. Stripes indicate holds. Mint markers show a footswitch freeze. Release the hold and press it with the other foot. Purple ghost steps are optional rhythm cues. A cyan shock marks a point where all four arrow panels should be clear. The demo moves both feet to the center.
 - **Chart editor** sits below the Practice player and overview. **Edit steps** jumps there for the current measure. It lets you change notes, hold lengths and shocks, request a footswitch freeze, pin a foot, or override the route preference for a measure. **Auto** removes a foot lock. Review an issue if a manual lock conflicts with a hold.
@@ -66,7 +66,7 @@ Choose **Import chart**, select a song and **dance-single** difficulty, then che
 3. **Ghoststep images** provide printed BPM changes and approximate holds, without music.
 4. **3icecream images** need manual BPM entry and can miss short holds. They have no audio.
 
-Media stays in this browser’s IndexedDB. Seeds include the timing offset and omit media. **Song audio** mutes or unmutes the track independently of step sounds. Playback starts at chart beat zero. Following [StepMania timing](https://github.com/stepmania/stepmania/blob/5_1-new/src/TimingData.cpp), the audio position in seconds equals elapsed chart time minus `#OFFSET`. For example, −1.216 starts 1.216 seconds into the track. Positive offsets delay playback. Use **Timing** to adjust it.
+Imported media stays in this browser’s IndexedDB. Seeds include the timing offset and omit media. **Song audio** mutes or unmutes the track independently of step sounds. Playback starts at chart beat zero. Following [StepMania timing](https://github.com/stepmania/stepmania/blob/5_1-new/src/TimingData.cpp), the audio position in seconds equals elapsed chart time minus `#OFFSET`. For example, −1.216 starts 1.216 seconds into the track. Positive offsets delay playback. Use **Timing** to adjust it.
 
 SSC can override song BPMs, stops, offset and music by difficulty. The reader uses a four-beat simfile grid even with time signature changes and snaps rows to 48 ticks per beat. Warps, delays and fake timing regions are unsupported. Audio decoding depends on your browser.
 
@@ -82,13 +82,13 @@ Format references include [simfile note data](https://github.com/garcia/simfile/
 
 The reader locates the grid and splits colored pixel clusters into lanes, arrows and hold tails. It snaps to a 48-tick beat grid. Printed labels and bar numbers vary by format. Filled short freezes are modeled as 1/16 of a beat. Check close subdivisions, partial hold tails and obscured timing markers. Camera photos, doubles charts, nonstandard time signatures, warps and scroll gimmicks are outside the supported formats.
 
-The bundled charts use the supplied Ghoststep and 3icecream references, including [ENDYMION Challenge 19](https://3icecream.com/ddr/song_details/PO9Pl1q896bDDl89qQb98D80DQoPio1I) and [び (Bi)](https://3icecream.com/ddr/song_details/QD9Ib18D9lIO10O19d16PbPb68q1190d). Some timing values missing from the images are filled from matching 3icecream charts in `scripts/samples.ts`. Wadatsumi uses video estimates of 1.132 s at measure 17 and 0.377 s at measure 79. Use **Timing** to adjust them.
+The shared catalog contains 63 Singles charts from 13 SM/SSC song packs. Songs are grouped alphabetically with difficulties ordered by level. The original screenshot samples are regression fixtures only.
 
 ## Shared deployment
 
 Pushing StepLab main dispatches the Discrillion shared build with the existing StepLab Actions secret `SHARED_BUILD_DISPATCH_TOKEN`. The token needs Actions write access on Discrillion. The shared build publishes its tested container and requests the Render deployment. Keep the Render deploy hook in the shared repo.
 
-The build creates 88 default guides under `dist/guides/` plus approved entries. The gateway loads those files into `steplab_guides` in the existing Discrillion SQLite database using `DISCORILLION_RATINGS_PATH` on the persistent Render disk. Check the `X-StepLab-Storage` header on `/steplab/guides/5650.json` for `sqlite` or the static fallback `release`. No database credentials belong in the frontend. Local changes are never uploaded.
+Discrillion supplies STEPLAB_CATALOG at build time. It contains catalog.json and the jacket, background and OGG for each pack. The build generates four turn guides per chart. The gateway synchronizes the release into steplab_guides in the shared SQLite database and removes retired entries in the same transaction. Check X-StepLab-Storage on /steplab/guides/catalog.json. Without a catalog the standalone app starts with a practice example and supports local imports.
 
 ## Build and verify
 

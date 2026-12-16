@@ -2479,3 +2479,61 @@ dialog .thresholdGuide.scoobieExample svg {
 .musicToggle input {
   width: auto;
 }
+
+.musicToggle label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.musicToggle input[type='range'] {
+  width: 100px;
+  accent-color: var(--accent);
+}
+.musicToggle output {
+  width: 38px;
+  font-variant-numeric: tabular-nums;
+}
+.library img {
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.packRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #1e1f2b;
+}
+.packRow small {
+  display: block;
+  margin: 4px 0 9px;
+}
+.packDiffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.library .packDiffs button {
+  padding: 6px 8px;
+  font-size: 12px;
+  background: #11121b;
+}
+.library .packDiffs button:hover,
+.library .packDiffs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #30284b;
+}
+@media (max-width: 540px) {
+  .packRow {
+    align-items: flex-start;
+    padding: 10px;
+    gap: 9px;
+  }
+  .packRow img {
+    width: 52px;
+    height: 52px;
+  }
+}

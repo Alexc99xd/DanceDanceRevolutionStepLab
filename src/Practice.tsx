@@ -27,8 +27,7 @@ import {
   SkipForward,
   Grid3X3,
   RotateCcw,
-  Volume2,
-  VolumeX,
+  Hand,
   Maximize,
   Minimize,
   Repeat2,
@@ -204,10 +203,11 @@ export function Player(p: Playback) {
             <button
               title={sound ? 'Mute step sounds' : 'Enable step sounds'}
               aria-label="Step sounds"
+              aria-pressed={sound}
               className={'icon sound' + (sound ? ' on' : '')}
               onClick={audio}
             >
-              {sound ? <Volume2 /> : <VolumeX />}
+              <Hand />
             </button>
           </div>
           <div className="modes">

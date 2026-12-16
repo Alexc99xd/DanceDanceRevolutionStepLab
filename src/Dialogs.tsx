@@ -652,7 +652,7 @@ export function Help({ close }: { close: () => void }) {
         returns to the start. Use Loop to repeat a section, or save it to Review deck.
       </p>
       <p className="small">
-        Song audio and art stay in this browser. The step sound button toggles synthesized taps
+        Song audio and art stay in this browser. The step sound button toggles a recorded clap
         separately.
       </p>
     </Modal>
@@ -694,13 +694,19 @@ export function Library({
         (!folder || group(c) === folder) &&
         (!diff || difficulty(c) === diff) &&
         (!level || number(c) === +level) &&
-        [c.title, c.artist, c.guide, c.level]
+        [c.title, c.alias, c.artist, c.guide, c.level]
           .join(' ')
           .normalize('NFKC')
           .toLowerCase()
           .includes(q.trim().normalize('NFKC').toLowerCase()),
     )
-    .sort((a, b) => number(a) - number(b) || a.title.localeCompare(b.title))
+    .sort((a, b) => a.title.localeCompare(b.title) || number(a) - number(b))
+  const grouped = new Map<string, Chart[]>()
+  for (const chart of visible) {
+    const key = chart.pack ?? chart.id
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key)!.push(chart)
+  }
   return (
     <Modal title="Choose a chart" close={close}>
       <div className="filters">
@@ -749,27 +755,60 @@ export function Library({
       )}
       <div className="library">
         {!visible.length && <p>No charts match these filters.</p>}
-        {visible.map((c) => (
-          <button key={c.id} onClick={() => load(c)}>
-            <Music2 />
-            <span>
-              <strong>{c.title}</strong>
-              {(c.guide || c.source === 'Seed') && (
+        {[...grouped.values()].map((group) => {
+          const c = group[0]
+          if (c.pack)
+            return (
+              <article className="packRow" key={c.pack}>
+                <img
+                  width="76"
+                  height="76"
+                  loading="lazy"
+                  alt=""
+                  src={'./guides/' + c.pack + '-cover.png'}
+                />
+                <div>
+                  <strong>{c.title}</strong>
+                  <small>
+                    {c.artist} · {c.bpm} BPM
+                  </small>
+                  <div className="packDiffs">
+                    {group.map((d) => (
+                      <button
+                        key={d.id}
+                        aria-pressed={d.id === active || d.id === selected.baseId}
+                        title={countRows(d.notes) + ' steps'}
+                        onClick={() => load(d)}
+                      >
+                        {d.level}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </article>
+            )
+          return (
+            <button key={c.id} onClick={() => load(c)}>
+              <Music2 />
+              <span>
+                <strong>{c.title}</strong>
+                {(c.guide || c.source === 'Seed') && (
+                  <small>
+                    {c.guide ?? 'Shared seed'} · {c.turn}
+                  </small>
+                )}
                 <small>
-                  {c.guide ?? 'Shared seed'} · {c.turn}
+                  {c.level} · {c.bpm} BPM · {countRows(c.notes)} steps
                 </small>
+              </span>
+              {c.id === active || c.id === selected.baseId ? (
+                <Check />
+              ) : (
+                c.events.some((e) => e.stop === 0) && <small>Check timing</small>
               )}
-              <small>
-                {c.level} · {c.bpm} BPM · {countRows(c.notes)} steps
-              </small>
-            </span>
-            {c.id === active || c.id === selected.baseId ? (
-              <Check />
-            ) : (
-              c.events.some((e) => e.stop === 0) && <small>Check timing</small>
-            )}
-          </button>
-        ))}
+            </button>
+          )
+        })}
       </div>
       <button onClick={open}>
         <Upload />

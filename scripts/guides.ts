@@ -1,11 +1,22 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, cpSync } from 'node:fs'
 import { Chart, turned, turns, defaultOptions } from '../src/chart'
 import { decodeGuide, routeKey } from '../src/guides'
 import { solve } from '../src/solver'
-import charts from '../src/samples.json'
+const dir = process.env.STEPLAB_CATALOG
+const charts: Chart[] = dir ? JSON.parse(readFileSync(dir + '/catalog.json', 'utf8')) : []
+if (dir) {
+  if (!charts.length) throw Error('Empty catalog')
+  for (const { pack } of charts) {
+    if (!pack || !/^pack-[a-z0-9]+$/.test(pack)) throw Error('Invalid pack')
+    for (const suffix of ['-cover.png', '-background.png', '-music.ogg'])
+      if (!readFileSync(dir + '/' + pack + suffix).length) throw Error('Missing media')
+  }
+  cpSync(dir, 'dist/guides', { recursive: true })
+}
 import community from '../community.json'
 
 mkdirSync('dist/guides', { recursive: true })
+writeFileSync('dist/guides/catalog.json', JSON.stringify(charts))
 const ids = new Set<string>()
 function save(chart: Chart) {
   const opts = chart.settings ?? defaultOptions

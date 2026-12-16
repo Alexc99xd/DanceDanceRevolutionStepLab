@@ -15,6 +15,10 @@ const server = await preview({
 fs.mkdirSync('.check', { recursive: true })
 const page = await browser.newPage({ viewport: { width: 1280, height: 870 } })
 page.setDefaultTimeout(4200)
+await page.route('**/guides/catalog.json', (route) =>
+  route.fulfill({ json: JSON.parse(fs.readFileSync('src/samples.json', 'utf8')) }),
+)
+await page.route(/\/guides\/(?!catalog|index)[^/]+\.json$/, (route) => route.fulfill({ json: {} }))
 const errs = []
 page.on('pageerror', (e) => errs.push(e.message))
 page.on('console', (m) => {
