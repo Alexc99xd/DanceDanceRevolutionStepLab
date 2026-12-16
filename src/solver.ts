@@ -1167,15 +1167,33 @@ export function current(rows: Row[], time: number) {
   }
   return l - 1
 }
-function pose(row: Row | undefined, i: number, landing = row): Pose {
+function lastHit(rows: Row[], index: number, foot: Foot) {
+  while (index >= 0 && !rows[index].hits.some((n) => n.foot === foot)) index--
+  return index
+}
+
+function pose(rows: Row[], index: number, i: number, p = lastHit(rows, index, feetOrder[i])): Pose {
+  const row = rows[index]
   const lanes = row?.pos[i] ?? [4 + i]
   const [x, y] = center(lanes)
   const cross = (i === 0 && x > 0) || (i === 1 && x < 0)
-  const turn = row?.turn ?? 0
+  // Aim the supporting foot into the upcoming turn before it touches down.
+  // Reuse that landing angle while the other shoe moves, including on seek.
+  const planted = lanes.length === 1 && lanes[0] < 4 && rows[p]?.pos[i][0] === lanes[0]
+  const placement = planted ? rows[p] : row
+  const following = rows[p + 1]
+  let turn = placement?.turn ?? 0
+  if (
+    planted &&
+    following?.pos[i][0] === lanes[0] &&
+    !following.hits.some((h) => h.foot === feetOrder[i]) &&
+    following.time - placement.time <= 0.65 &&
+    Math.abs(following.turn) >= Math.abs(turn)
+  )
+    turn = following.turn
   const side = x !== 0 && lanes.length === 1 && lanes[0] < 4
   const swap = row?.tags.includes('Foot switch') && [0, 3].includes(row.hits[0]?.lane)
   // Keep the planted shoe at its landing depth as the other foot moves.
-  const placement = side && landing?.pos[i][0] === lanes[0] ? landing : row
   const depth = placement?.tags.includes('Crossunder') ? 1 : -1
   const offset =
     side &&
@@ -1222,8 +1240,8 @@ export function frame(rows: Row[], time: number, beat: number) {
     const u = clamp((time - start.time) / (end.time - start.time), 0, 1)
     const s = u * u * (3 - 2 * u)
     return feetOrder.map((_, i) => {
-      const a = pose(start, i),
-        b = pose(end, i)
+      const a = pose(rows, air - 1, i),
+        b = pose(rows, air + 1, i)
       return {
         ...a,
         x: a.x + (b.x - a.x) * s,
@@ -1237,9 +1255,8 @@ export function frame(rows: Row[], time: number, beat: number) {
   }
   return feetOrder.map((f, i) => {
     const since = time - (row?.time ?? -10)
-    let p = index
-    while (p >= 0 && !rows[p].hits.some((n) => n.foot === f)) p--
-    const from = pose(row, i, rows[p])
+    const p = lastHit(rows, index, f)
+    const from = pose(rows, index, i, p)
     const hit = rows[p]?.hits.find((n) => n.foot === f)
     const locked =
       !row?.shock && hit?.end && (hit.release ?? hit.end) > beat && from.lanes.includes(hit.lane)
@@ -1253,12 +1270,13 @@ export function frame(rows: Row[], time: number, beat: number) {
       if (since < 0.045) return from
     }
     if (!next || until > move) return from
-    const to = pose(next, i, next.hits.some((h) => h.foot === f) ? next : rows[p]),
+    const stepping = next.hits.some((h) => h.foot === f)
+    const to = pose(rows, index + 1, i, stepping ? index + 1 : p),
       u = clamp(1 - until / move, 0, 1),
       s = u * u * (3 - 2 * u)
     if (row?.spin != null && next.spin == null) from.angle %= 360
-    if (!next.shock && !next.hits.some((h) => h.foot === f) && from.x === to.x && from.y === to.y) {
-      from.angle += (to.angle - from.angle) * s
+    if (!next.shock && !stepping && from.x === to.x && from.y === to.y) {
+      if (row?.spin != null || next.spin != null) from.angle += (to.angle - from.angle) * s
       return from
     }
     return {

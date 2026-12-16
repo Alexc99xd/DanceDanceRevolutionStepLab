@@ -923,6 +923,24 @@ test('Bi long stream alternates even on the sides in every style', () => {
       assert.equal(rows.filter((r) => r.tags.includes('Foot switch')).length, 124, turn + ' ' + strategy)
     }
 })
+test('Healing-D-Vision Challenge measures 78-85 turn the support shoe before landing', () => {
+  const c = phrase('LULURURULDLDRDRD'.repeat(2) + 'LURULDRD'.repeat(4), 360)
+  c.notes.forEach((n, i) => (n.foot = i % 2 ? 'R' : 'L'))
+  const rows = solve(c)
+  for (let j = 0; j < rows.length - 1; j++) {
+    const r = rows[j]
+    const next = rows[j + 1]
+    const foot = j % 2
+    const landed = frame(rows, r.time, r.beat)[foot]
+    for (const t of [0.5, 0.9, 1]) {
+      const shoe = frame(rows, r.time + (next.time - r.time) * t, r.beat + 0.5 * t)[foot]
+      assert.equal(shoe.angle, landed.angle)
+      assert.equal(shoe.lift, 0)
+    }
+    if (next.tags.includes('Crossunder')) assert.ok(landed.angle < -20)
+    if (next.tags.includes('Crossover')) assert.ok(landed.angle > 40)
+  }
+})
 test('pad mirrors vertical landings and keeps crossed shoes above or below center', () => {
   for (const foot of ['L', 'R'] as const) {
     const i = foot === 'L' ? 0 : 1
