@@ -10,7 +10,7 @@ import {
   defaultThreshold,
   defaultSideSwitch,
   defaultVerticalSwitch,
-  usesVerticalSwitch,
+  usesSwitchThresholds,
   thresholdFor,
   scoobieFor,
   technique,
@@ -176,6 +176,16 @@ function transition(
         cost += 40
       }
     }
+  // A foot holding a side panel through this instant has no travel time
+  // to cross the entire pad. Prefer continuing with the free foot.
+  for (const h of prev.holds) {
+    if (
+      h.end === beat &&
+      (h.lane === 0 || h.lane === 3) &&
+      hits.some((n) => n.foot === h.foot && n.lane === 3 - h.lane)
+    )
+      cost += 32
+  }
   const required = hits.length + holds.length >= 3
   // If the held foot must leave, put the *other* foot on the hold.
   // Never send the departing foot back over its new assignment.
@@ -252,11 +262,11 @@ function transition(
     const samePanel = prev.row.hits[0]?.lane === hits[0].lane
     const side = hits[0].lane === 0 || hits[0].lane === 3
     const run = hits[0].repeatRun ?? 0
-    const limit = opts.sideSwitch ?? defaultSideSwitch
+    const limit = usesSwitchThresholds(mode) ? (opts.sideSwitch ?? defaultSideSwitch) : defaultSideSwitch
     // A freeze handoff can release the held foot on the second tap.
     // Leave that pair to the hold planner even when holds is now empty.
     const verticalRepeat =
-      samePanel && !side && run >= 2 && run < 8 && !prev.holds.length && usesVerticalSwitch(mode)
+      samePanel && !side && run >= 2 && run < 8 && !prev.holds.length && usesSwitchThresholds(mode)
     const switchVertical = tempo.rate > (opts.verticalSwitch ?? defaultVerticalSwitch) + 1e-6
     if (prev.last === last) {
       tags.push('Double step')
@@ -282,7 +292,8 @@ function transition(
         // a separate push-off, but very short gaps still limit reach.
         if (mineLanding) cost += 0.08 + Math.max(0, 0.18 - dt) * 65
         else if (gallopGap && !holds.length) cost += 0.18 + Math.max(0, 0.24 - dt) * 24
-        else if (holds.length) cost += 0.2
+        else if (holds.length || prev.holds.some((h) => h.end === beat && h.foot !== hits[0].foot))
+          cost += 0.2
         else if (tempo.fast || (scoobyRun && tempo.rate === threshold)) cost += 22 + 4 * (rush - 1)
         else if (scoobyRun) cost += 0.1 + 1.25 * rush ** 3
         else if (simple || save) cost += 0.1 + (simple ? 1.25 * rush ** 6 : 5.5 * rush ** 3)
@@ -307,6 +318,13 @@ function transition(
   }
   if (last === 2 && !bracket && !tags.includes('Footswitch freeze')) {
     tags.push('Jump')
+    // Prefer the requested stance without overriding pins or hold constraints.
+    if (
+      opts.jumpUp &&
+      hits.some((h) => h.lane === 1) &&
+      hits.some((h) => h.lane === 2 && h.foot !== opts.jumpUp)
+    )
+      cost += 30
     if (save) cost += 1.1 + 1.6 * rush
   }
   if (hits.some((n) => n.end && !n.cue)) tags.push('Hold')

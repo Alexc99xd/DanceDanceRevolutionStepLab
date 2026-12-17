@@ -774,7 +774,6 @@ dialog h2 {
 }
 .drop,
 .choices button,
-.library button span,
 .deckitem {
   display: flex;
   flex-direction: column;
@@ -841,31 +840,12 @@ dialog h2 {
   color: #41e8dc;
   width: 18px;
 }
-.library {
-  margin: 12px 0 20px;
-  display: grid;
-  gap: 7px;
-}
-.library button,
 .deckitem {
   background: #1e1f2b;
   justify-content: flex-start;
   padding: 13px 15px;
   text-align: left;
   gap: 14px;
-}
-.library button span {
-  gap: 4px;
-  flex: 1;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.library button svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-.library small {
-  font-size: 12px;
 }
 .actions {
   display: flex;
@@ -1974,20 +1954,6 @@ footer a:hover {
   padding: 7px 12px;
   font-size: 14px;
 }
-.filters {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 12px 0;
-}
-.filters input {
-  width: 100%;
-}
-.filters select {
-  min-width: 0;
-  flex: 1 1 auto;
-  font-size: 13px;
-}
 dialog textarea {
   width: 100%;
   height: 110px;
@@ -2538,51 +2504,6 @@ dialog .thresholdGuide.scoobieExample svg {
     justify-content: center;
   }
 }
-.library img {
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.packRow {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border-radius: 12px;
-  background: #1e1f2b;
-}
-.packRow small {
-  display: block;
-  margin: 4px 0 9px;
-}
-.packDiffs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.library .packDiffs button {
-  padding: 6px 8px;
-  font-size: 12px;
-  background: #11121b;
-}
-.library .packDiffs button:hover,
-.library .packDiffs button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: #30284b;
-}
-@media (max-width: 540px) {
-  .packRow {
-    align-items: flex-start;
-    padding: 10px;
-    gap: 9px;
-  }
-  .packRow img {
-    width: 52px;
-    height: 52px;
-  }
-}
-
 .transport .clap {
   padding: 3px;
   gap: 2px;
@@ -2671,4 +2592,135 @@ dialog .thresholdGuide.scoobieExample svg {
   max-width: 100%;
   padding: 4px;
   font-size: 12px;
+}
+
+.techOption.recommended:not(.chosen) {
+  background: #252238;
+  border-color: #534771;
+}
+.techOption em {
+  font-style: normal;
+  color: #c3b2ff;
+  font-size: 12px;
+}
+.footApply {
+  position: sticky;
+  bottom: -1px;
+  background: var(--surface);
+  padding: 12px 0;
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  z-index: 2;
+}
+.footApply span {
+  color: #ffce81;
+  font-size: 13px;
+  margin-right: auto;
+}
+.footSettings .dialogBody {
+  padding-bottom: 4px;
+}
+.review .scene {
+  height: 320px;
+  margin-top: 16px;
+  border-radius: 10px;
+}
+.reviewControls {
+  margin: 14px 0;
+}
+.reviewControls input {
+  flex: 1;
+  min-width: 90px;
+}
+.deck .card:first-child {
+  max-height: 72dvh;
+  overflow: auto;
+}
+.algorithm {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 16px;
+}
+.algorithm .line {
+  flex-wrap: wrap;
+}
+.algorithm label {
+  flex: 1;
+  min-width: 145px;
+}
+.algorithm .card {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 24px);
+}
+.routeExample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  gap: 16px;
+  padding: 16px 0;
+  font-size: 13px;
+}
+.routeExample p {
+  margin: 4px 0 0;
+}
+.routeExample .line {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.routeExample b {
+  display: grid;
+  text-align: center;
+  gap: 5px;
+}
+@media (max-width: 1300px) {
+  .headerinner nav {
+    gap: 14px;
+    margin-left: 20px;
+  }
+  .headerinner nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .algorithm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .headerinner nav {
+    margin-left: 0;
+    overflow-x: auto;
+    justify-content: safe center;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 680px) {
+  .routeExample {
+    flex-direction: column;
+    align-items: start;
+  }
+  .deck .card:first-child {
+    max-height: 230px;
+  }
+  .headerinner nav {
+    gap: 10px;
+  }
+  .study > div {
+    width: 100%;
+  }
+}
+
+@media (max-width: 870px) {
+  .headerinner nav {
+    gap: 4px;
+  }
+  .headerinner nav button {
+    white-space: normal;
+    line-height: 1.15;
+  }
+}
+@media (max-width: 680px) {
+  .headerinner nav {
+    justify-content: space-between;
+  }
 }

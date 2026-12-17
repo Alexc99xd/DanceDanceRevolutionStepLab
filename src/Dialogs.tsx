@@ -4,7 +4,7 @@ import type { Row } from './solver'
 import { ArrowIcon } from './Notes'
 import { ThresholdGuide } from './ThresholdGuide'
 import { useState, ReactNode, useRef, useEffect } from 'react'
-import { X, Upload, Plus, Trash2, Music2, Check, FileImage, TriangleAlert } from 'lucide-react'
+import { X, Upload, Plus, Trash2, Check, FileImage, TriangleAlert } from 'lucide-react'
 import {
   Chart,
   Options,
@@ -15,7 +15,7 @@ import {
   thresholds,
   defaultSideSwitch,
   defaultVerticalSwitch,
-  usesVerticalSwitch,
+  usesSwitchThresholds,
   thresholdFor,
   scoobieFor,
   totalBeats,
@@ -26,10 +26,14 @@ import {
 import { readFile } from './reader'
 
 export function Modal({
+  className,
+  action,
   title,
   close,
   children,
 }: {
+  className?: string
+  action?: ReactNode
   title: string
   close: () => void
   children: ReactNode
@@ -43,6 +47,8 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
+      className={className}
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -54,6 +60,7 @@ export function Modal({
       <div className="dialogBody">
         <div className="line spread">
           <h2>{title}</h2>
+          {action}
           <button className="icon" aria-label="Close" onClick={close}>
             <X />
           </button>
@@ -442,6 +449,7 @@ export function Techniques({
             <strong>
               {on ? '✓ ' : ''}
               {s}
+              {!local && i < 2 && <em> (Recommended)</em>}
             </strong>
             {!local && (
               <span>
@@ -450,8 +458,8 @@ export function Techniques({
                     'Follow hard turns and scoobies while alternating feet.',
                     'Use your speed threshold to simplify slower patterns.',
                     'Avoid tricky turns and switches unless repeating a foot gets too fast.',
-                    'Reduce travel and jumping. Use heel-toe brackets when enabled. Accuracy may suffer.',
-                    'Try more foot switches on repeated taps and trade holds during fast pairs.',
+                    'Reduce travel and jumping. We recommend turning on brackets for this playstyle.',
+                    'Try more switches and hold transfers. This experimental route can work well, but may produce awkward steps.',
                   ][i]
                 }
               </span>
@@ -463,7 +471,7 @@ export function Techniques({
         const linked = options.scoobies?.[s] === undefined
         const scoobie = scoobieFor(options, s)
         return (
-          <div key={s} className={'techOption' + (on ? ' chosen' : '')}>
+          <div key={s} className={'techOption' + (i < 2 ? ' recommended' : '') + (on ? ' chosen' : '')}>
             {button}
             <label>
               Double step
@@ -545,10 +553,26 @@ export function Settings({
   const [extras, setExtras] = useState(false)
   const limit = o.sideSwitch ?? defaultSideSwitch
   const vertical = o.verticalSwitch ?? defaultVerticalSwitch
-  const disabled = !usesVerticalSwitch(o.strategy)
+  const disabled = !usesSwitchThresholds(o.strategy)
 
+  const dirty =
+    labelDraft !== labels ||
+    o.strategy !== opts.strategy ||
+    !!o.brackets !== !!opts.brackets ||
+    !!o.ghosts !== !!opts.ghosts ||
+    o.jumpUp !== opts.jumpUp ||
+    limit !== (opts.sideSwitch ?? defaultSideSwitch) ||
+    vertical !== (opts.verticalSwitch ?? defaultVerticalSwitch) ||
+    strategies.some(
+      (s) => thresholdFor(o, s) !== thresholdFor(opts, s) || o.scoobies?.[s] !== opts.scoobies?.[s],
+    )
+  const [confirmClose, setConfirmClose] = useState(false)
   return (
-    <Modal title="Footwork settings" close={close}>
+    <Modal
+      title="Footwork settings"
+      className="footSettings"
+      close={() => (dirty ? setConfirmClose(true) : close())}
+    >
       <div className="line footTabs" role="group" aria-label="Footwork settings sections">
         <button aria-pressed={!extras} onClick={() => setExtras(false)}>
           Playstyle
@@ -572,7 +596,7 @@ export function Settings({
             change={(strategy) => set({ ...o, strategy: strategy ?? 'Play as intended' })}
           />
           <div className="setting">
-            <button className="bare" onClick={() => adjust(o.strategy, thresholds[o.strategy], 'reset')}>
+            <button onClick={() => adjust(o.strategy, thresholds[o.strategy], 'reset')}>
               Reset {o.strategy} to {thresholds[o.strategy]} BPM
             </button>
             <ThresholdGuide reverse={reverse} settings threshold={thresholdFor(o)} />
@@ -583,9 +607,28 @@ export function Settings({
         <>
           <div className="setting">
             <label>
+              How do you hit Up / Down jumps?
+              <select
+                value={o.jumpUp ?? ''}
+                onChange={(e) =>
+                  set({
+                    ...o,
+                    jumpUp: e.target.value === 'L' ? 'L' : e.target.value === 'R' ? 'R' : undefined,
+                  })
+                }
+              >
+                <option value="">Either is fine</option>
+                <option value="R">Right foot up · Left foot down</option>
+                <option value="L">Left foot up · Right foot down</option>
+              </select>
+            </label>
+          </div>
+          <div className="setting">
+            <label>
               Left / Right footswitch · {limit} BPM
               <input
                 aria-label="Left and right footswitch threshold"
+                disabled={disabled}
                 type="range"
                 min="80"
                 max="500"
@@ -602,16 +645,24 @@ export function Settings({
                 <ArrowIcon lane={0} beat={0} />
                 <ArrowIcon lane={0} beat={0.5} />
               </div>
-              <div>
-                At {limit} BPM, would you switch feet on two Left eighth notes{' '}
-                {Math.round(30000 / limit)} ms apart?
-                <p>
-                  Raise this if you prefer tapping twice with the same foot. Lower it to switch sooner.
-                  Long fast runs still alternate, and Strat tries switches more often.
-                </p>
-              </div>
+              {disabled ? (
+                <div>This playstyle uses automatic side switches. Your slider setting is saved.</div>
+              ) : (
+                <div>
+                  At {limit} BPM, would you switch feet on two Left eighth notes{' '}
+                  {Math.round(30000 / limit)} ms apart?
+                  <p>
+                    Raise this if you prefer tapping twice with the same foot. Lower it to switch sooner.
+                    Long fast runs still alternate, and Strat tries switches more often.
+                  </p>
+                </div>
+              )}
             </div>
-            <button className="bare" onClick={() => set({ ...o, sideSwitch: defaultSideSwitch })}>
+            <button
+              disabled={disabled}
+              className="bare"
+              onClick={() => set({ ...o, sideSwitch: defaultSideSwitch })}
+            >
               Reset to {defaultSideSwitch} BPM
             </button>
           </div>
@@ -702,7 +753,9 @@ export function Settings({
           </div>
         </>
       )}
-      <div className="actions">
+      <div className="actions footApply">
+        {dirty && <span role="status">Please apply footwork changes.</span>}
+        {dirty && confirmClose && <button onClick={close}>Discard changes</button>}
         <button
           className="primary"
           onClick={() => {
@@ -772,164 +825,6 @@ export function Help({ close }: { close: () => void }) {
   )
 }
 
-export function Library({
-  selected,
-  charts,
-  active,
-  load,
-  close,
-  open,
-}: {
-  selected: Chart
-  charts: Chart[]
-  active: string
-  load: (c: Chart) => void
-  close: () => void
-  open: () => void
-}) {
-  const [q, search] = useState(''),
-    [level, setLevel] = useState(''),
-    [folder, setFolder] = useState(''),
-    [diff, setDiff] = useState('')
-  const number = (c: Chart) => Number(c.level.match(/\d+/)?.[0] ?? 0)
-  const difficulty = (c: Chart) => c.level.split(' ')[0]
-  const group = (c: Chart) =>
-    c.guide
-      ? 'Community'
-      : c.source === 'Seed'
-        ? 'Seeds'
-        : c.id.startsWith('local-')
-          ? 'Imports'
-          : c.source
-  const visible = charts
-    .filter(
-      (c) =>
-        (!folder || group(c) === folder) &&
-        (!diff || difficulty(c) === diff) &&
-        (!level || number(c) === +level) &&
-        [c.title, c.alias, c.artist, c.guide, c.level]
-          .join(' ')
-          .normalize('NFKC')
-          .toLowerCase()
-          .includes(q.trim().normalize('NFKC').toLowerCase()),
-    )
-    .sort((a, b) => a.title.localeCompare(b.title) || number(a) - number(b))
-  const grouped = new Map<string, Chart[]>()
-  for (const chart of visible) {
-    const key = chart.pack ?? chart.id
-    if (!grouped.has(key)) grouped.set(key, [])
-    grouped.get(key)!.push(chart)
-  }
-  return (
-    <Modal title="Choose a chart" close={close}>
-      <div className="filters">
-        <input
-          type="search"
-          aria-label="Search songs"
-          placeholder="Search songs, artists or guides"
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        <select aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="">All levels</option>
-          {[...new Set(charts.map(number))]
-            .filter(Boolean)
-            .sort((a, b) => a - b)
-            .map((n) => (
-              <option key={n} value={n}>
-                Lv {n}
-              </option>
-            ))}
-        </select>
-        <select aria-label="Difficulty" value={diff} onChange={(e) => setDiff(e.target.value)}>
-          <option value="">All difficulties</option>
-          {[...new Set(charts.map(difficulty))].filter(Boolean).map((d) => (
-            <option key={d}>{d}</option>
-          ))}
-        </select>
-        <select aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
-          <option value="">All folders</option>
-          {[...new Set(charts.map(group))].map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
-      </div>
-      {charts.some((a) => a.guide && a.title === selected.title) && (
-        <button
-          onClick={() => {
-            search(selected.title)
-            setFolder('Community')
-            setLevel('')
-            setDiff('')
-          }}
-        >
-          Community guides for this song
-        </button>
-      )}
-      <div className="library">
-        {!visible.length && <p>No charts match these filters.</p>}
-        {[...grouped.values()].map((group) => {
-          const c = group[0]
-          if (c.pack)
-            return (
-              <article className="packRow" key={c.pack}>
-                <img
-                  width="76"
-                  height="76"
-                  loading="lazy"
-                  alt=""
-                  src={'./guides/' + c.pack + '-cover.png'}
-                />
-                <div>
-                  <strong>{c.title}</strong>
-                  <small>
-                    {c.artist} · {c.bpm} BPM
-                  </small>
-                  <div className="packDiffs">
-                    {group.map((d) => (
-                      <button
-                        key={d.id}
-                        aria-pressed={d.id === active || d.id === selected.baseId}
-                        title={countRows(d.notes) + ' steps'}
-                        onClick={() => load(d)}
-                      >
-                        {d.level}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            )
-          return (
-            <button key={c.id} onClick={() => load(c)}>
-              <Music2 />
-              <span>
-                <strong>{c.title}</strong>
-                {(c.guide || c.source === 'Seed') && (
-                  <small>
-                    {c.guide ?? 'Shared seed'} · {c.turn}
-                  </small>
-                )}
-                <small>
-                  {c.level} · {c.bpm} BPM · {countRows(c.notes)} steps
-                </small>
-              </span>
-              {c.id === active || c.id === selected.baseId ? (
-                <Check />
-              ) : (
-                c.events.some((e) => e.stop === 0) && <small>Check timing</small>
-              )}
-            </button>
-          )
-        })}
-      </div>
-      <button onClick={open}>
-        <Upload />
-        Import chart
-      </button>
-    </Modal>
-  )
-}
 export function GuideDialog({
   c,
   opts,

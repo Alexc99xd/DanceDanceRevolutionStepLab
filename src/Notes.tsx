@@ -113,9 +113,9 @@ export function NoteMark({ lane, beat = 0, tone, cue, size = 56, foot }: Props) 
         transform={'rotate(' + [-90, 180, 0, 90][lane] + ')'}
       />
       {foot && (
-        <g transform="translate(26 24)">
-          <circle r="11" fill={feet[foot]} stroke="#0c0c17" strokeWidth="2" />
-          <text textAnchor="middle" fontSize="15" fontWeight="900" fill="#11121e" y="5.5">
+        <g transform="translate(23 23)">
+          <circle r="13" fill={feet[foot]} stroke="#0c0c17" strokeWidth="2" />
+          <text textAnchor="middle" fontSize="18" fontWeight="900" fill="#11121e" y="6.5">
             {foot}
           </text>
         </g>
@@ -208,14 +208,8 @@ export function TimingChart({
   const strip = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = strip.current!
-    const position = () => {
-      const from = ((focus - start) * p * el.scrollHeight) / height
-      el.scrollTop = reverse ? el.scrollHeight - el.clientHeight - from : from
-    }
-    position()
-    const resize = new ResizeObserver(position)
-    resize.observe(el)
-    return () => resize.disconnect()
+    const from = ((24 + (focus - start) * p) * el.scrollHeight) / height - el.clientHeight * 0.4
+    el.scrollTop = reverse ? el.scrollHeight - el.clientHeight - from : from
   }, [focus, reverse, start, height])
   const startBpm = timer.at(timer.time(start)).bpm
   const displayed = rows.filter(
@@ -237,6 +231,7 @@ export function TimingChart({
           {[0, 1, 2, 3, 4].map((i) => (
             <line key={i} x1={42 + i * 39} x2={42 + i * 39} y2={height} stroke="#2a2c3f" />
           ))}
+          <line x1="35" x2="205" y1={y(focus)} y2={y(focus)} stroke="var(--accent)" strokeWidth="4" />
           {Array.from({ length: Math.ceil(end) - Math.ceil(start) }, (_, i) => Math.ceil(start) + i).map(
             (b) => (
               <g transform={'translate(0 ' + y(b) + ')'} key={b}>

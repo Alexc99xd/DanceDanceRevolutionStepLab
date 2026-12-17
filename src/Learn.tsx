@@ -1,3 +1,4 @@
+import { Stage } from './Stage'
 import { ArrowIcon, TimingChart } from './Notes'
 import { useState, useMemo, useRef, useLayoutEffect } from 'react'
 import {
@@ -13,7 +14,7 @@ import {
   Check,
   Eye,
 } from 'lucide-react'
-import { Chart, Note, measure, totalBeats, feet, dirs, snap, clamp, sorted } from './chart'
+import { clock, Chart, Note, measure, totalBeats, feet, dirs, snap, clamp, sorted } from './chart'
 import { Row, entryRisk } from './solver'
 import { Range, sectionInfo, hint, MeasureStrip } from './Practice'
 import { Modal, Techniques } from './Dialogs'
@@ -587,6 +588,8 @@ export function Deck({
   const [selected, setSelected] = useState(''),
     [show, setShow] = useState(false)
   const [focus, setFocus] = useState<number>()
+  const [running, run] = useState(false)
+  const timer = useMemo(() => clock(c), [c])
   const suggested = useMemo(() => suggestions(c, rows), [c, rows])
   const local = cards.filter((a) => a.chart === c.id)
   const list = [
@@ -597,7 +600,27 @@ export function Deck({
   const info = card && sectionInfo(rows, card.start, card.end)
   const answer = info?.section.find((r) => r.hits.some((h) => !h.cue))?.hits.filter((h) => !h.cue)
   const risk = info && entryRisk(info.section)
+  const beat = focus ?? card?.start ?? 0
+  const end = card?.end
+  const start = card?.start
+  useLayoutEffect(() => {
+    if (!running || end === undefined || start === undefined) return
+    let frame: number
+    const origin = performance.now()
+    const initial = timer.time(beat)
+    const from = timer.time(start)
+    const duration = timer.time(end) - from
+    if (duration <= 0) return
+    function tick(now: number) {
+      const t = from + ((initial - from + (now - origin) / 1000) % duration)
+      setFocus(timer.at(t).beat)
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [running, start, end, timer])
   function pick(id: string) {
+    run(false)
     setShow(false)
     setSelected(id)
     setFocus(undefined)
@@ -681,10 +704,37 @@ export function Deck({
                   last={measure(c, card.end - 0.01)}
                   active={measure(c, focus ?? card.start)}
                   labels={show}
-                  select={(m) => setFocus((m - c.first) * 4)}
+                  select={(m) => {
+                    run(false)
+                    setFocus(Math.max(card.start, (m - c.first) * 4))
+                  }}
                 />
+                <div className="line reviewControls">
+                  <button onClick={() => run(!running)}>
+                    {running ? 'Pause pattern' : 'Play pattern'}
+                  </button>
+                  <input
+                    aria-label="Pattern position"
+                    type="range"
+                    min={card.start}
+                    max={card.end}
+                    step="0.01"
+                    value={beat}
+                    onChange={(e) => {
+                      run(false)
+                      setFocus(+e.target.value)
+                    }}
+                  />
+                </div>
                 {!show ? (
-                  <button className="primary" onClick={() => setShow(true)}>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setShow(true)
+                      setFocus(card.start)
+                      run(true)
+                    }}
+                  >
                     <Eye />
                     Reveal route
                   </button>
@@ -719,6 +769,7 @@ export function Deck({
                         </button>
                       )}
                     </div>
+                    <Stage rows={rows} beat={beat} time={timer.time(beat)} />
                   </>
                 )}
               </div>

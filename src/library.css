@@ -1,0 +1,308 @@
+.chartPicker {
+  width: min(1110px, 96vw);
+  height: min(850px, 94dvh);
+  max-height: 96dvh;
+}
+.chartPicker .dialogBody {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 18px 22px 14px;
+}
+.chartPicker h2 {
+  margin-right: auto;
+}
+.pickerImport {
+  color: var(--accent);
+  padding: 0 12px;
+  min-height: 35px;
+  gap: 0;
+}
+.pickerImport svg {
+  margin-right: 7px;
+}
+.pickerImport span {
+  white-space: pre;
+}
+.pickerFilters {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 112px 144px 164px 140px;
+  gap: 8px;
+}
+.pickerFilters select {
+  font-size: 13px;
+}
+.pickerFilters select:has(option:checked:not([value=''])):not(.songSort select) {
+  border-color: var(--accent);
+}
+.pickerFilters label {
+  position: relative;
+  justify-content: center;
+}
+.pickerFilters svg {
+  position: absolute;
+  left: 12px;
+  color: var(--gray);
+  pointer-events: none;
+}
+.pickerFilters input[type='search'],
+.pickerFilters label select {
+  padding-left: 36px;
+}
+.songSort svg {
+  color: var(--accent);
+}
+.pickerSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-height: 40px;
+  color: var(--gray);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pickerSummary button {
+  color: var(--accent);
+  font-size: inherit;
+  min-height: 32px;
+}
+.pickerSummary button:hover {
+  text-decoration: underline;
+}
+.library {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #48495d transparent;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+  margin: 0 -12px 0 -4px;
+  padding: 4px 8px 5px 4px;
+}
+.library p {
+  grid-column: 1/-1;
+  text-align: center;
+  padding-top: 48px;
+}
+.songCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px 11px;
+  background: var(--secondary);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 11px;
+  text-align: left;
+  white-space: normal;
+}
+.songCard:is(:hover, :focus-within) {
+  border-color: #50536b;
+}
+.songCard[aria-pressed='true'],
+.songCard:has([aria-pressed='true']) {
+  border-color: var(--accent);
+}
+.songCard img,
+.noCover {
+  border-radius: 6px;
+  object-fit: cover;
+  background: #14151e;
+}
+.noCover {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+}
+.songCard svg {
+  color: var(--accent);
+  width: 21px;
+  height: 21px;
+}
+.songInfo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.songInfo strong {
+  font-size: 14.5px;
+  line-height: 1.28;
+  font-weight: 700;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.songInfo small {
+  display: flex;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.songInfo small:has(span) {
+  white-space: nowrap;
+}
+.songInfo small span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-right: 8px;
+  border-right: 1px solid #494b5e;
+  padding-right: 8px;
+}
+.packDiffs {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+  gap: 5px;
+  align-self: end;
+}
+.singleChart .packDiffs {
+  grid-column: 3;
+  width: 62px;
+  align-self: center;
+}
+.packDiffs button {
+  --tone: var(--accent);
+  flex-direction: column;
+  gap: 2px;
+  min-height: 45px;
+  padding: 3px 0;
+  font-size: 10.5px;
+  line-height: 1.15;
+  font-weight: 600;
+  border-radius: 7px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 9%, #10111a);
+  border-color: color-mix(in srgb, var(--tone) 23%, #10111a);
+}
+.packDiffs b {
+  font-size: 17px;
+  font-weight: 750;
+}
+.packDiffs [data-difficulty='Beginner'] {
+  --tone: #74d7ff;
+}
+.packDiffs [data-difficulty='Easy'] {
+  --tone: #ffda76;
+}
+.packDiffs [data-difficulty='Medium'] {
+  --tone: #7ce7aa;
+}
+.packDiffs [data-difficulty='Hard'] {
+  --tone: #ff879b;
+}
+.packDiffs [data-difficulty='Challenge'] {
+  --tone: #c5a4ff;
+}
+.packDiffs button:hover {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 20%, #10111a);
+}
+.packDiffs button[aria-pressed='true'] {
+  color: #11121b;
+  background: var(--tone);
+}
+.pickerPages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 10px;
+}
+.pickerPages button {
+  padding: 0 8px;
+  min-width: 36px;
+  min-height: 36px;
+  border: none;
+  gap: 4px;
+  background: transparent;
+  color: #d4d5e2;
+}
+.pickerPages button:hover {
+  background: var(--border);
+}
+.pickerPages button[aria-current] {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.pickerPages > span {
+  color: var(--gray);
+}
+@media (max-width: 1010px) {
+  .library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pickerFilters {
+    grid-template-columns: 0.8fr 1fr 1.2fr 1fr;
+  }
+  .songSearch {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 680px) {
+  .chartPicker {
+    max-width: 100vw;
+    max-height: 100dvh;
+    width: 100vw;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+  .chartPicker .dialogBody {
+    padding: 10px 12px;
+  }
+  .chartPicker .dialogBody > .line:first-child {
+    gap: 6px;
+    margin-bottom: 9px;
+  }
+  .chartPicker h2 {
+    font-size: 19px;
+  }
+  .pickerImport {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .pickerImport span,
+  .pickerPages button span {
+    display: none;
+  }
+  .pickerFilters {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .pickerFilters input {
+    font-size: 16px;
+  }
+  .pickerSummary {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .library {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .songCard {
+    padding: 9px;
+  }
+  .pickerPages {
+    gap: 2px;
+    padding-top: 8px;
+    margin-top: 6px;
+  }
+  .pickerPages button {
+    min-width: min(9vw, 38px);
+    padding: 0;
+  }
+}
+@media (max-height: 500px) {
+  .chartPicker .dialogBody {
+    min-height: 420px;
+  }
+}

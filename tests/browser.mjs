@@ -233,8 +233,10 @@ try {
   await page.getByText('At 190 BPM, would you double step or do the Scoobie?').waitFor()
   await linked.check()
   assert.equal(await scoobie.inputValue(), '185')
+  await page.getByText('Please apply footwork changes.').waitFor()
   await go('Reset Balanced to 180 BPM')
   await go('Options')
+  await page.getByLabel(/How do you hit Up/).selectOption('R')
   await page.getByLabel('Left and right footswitch threshold').press('ArrowRight')
   const verticalSwitch = page.getByLabel('Up and down footswitch threshold')
   assert.equal(await verticalSwitch.inputValue(), '350')
@@ -248,6 +250,8 @@ try {
   assert.deepEqual(await limits(), ['100', '180', '295', '200', '180'])
   await go('Options')
   assert.equal(await page.getByLabel('Left and right footswitch threshold').inputValue(), '345')
+  assert.ok(await page.getByLabel('Left and right footswitch threshold').isDisabled())
+  assert.equal(await page.getByLabel(/How do you hit Up/).inputValue(), 'R')
   assert.ok(await verticalSwitch.isDisabled())
   assert.equal(await verticalSwitch.inputValue(), '600')
   await page.getByText(/Preserve stamina chooses when to switch feet/).waitFor()
@@ -297,11 +301,13 @@ try {
     await snap('ice')
   }
   await page.getByTitle('Choose chart').click()
+  await page.getByLabel('Search songs').fill('Boss Rush')
   await page.locator('dialog').getByText('Boss Rush', { exact: true }).first().click()
   await page.getByTitle('Seek to measure 11', { exact: true }).click()
   await snap('holds')
   const selectChart = async (title) => {
     await page.getByTitle('Choose chart').click()
+    await page.getByLabel('Search songs').fill(title)
     await page.locator('dialog').getByText(title, { exact: true }).first().click()
   }
   const jumpTo = async (m) => {
@@ -364,6 +370,9 @@ try {
   await page.getByLabel('Turn mod').selectOption('Normal')
   await page.getByLabel('Turn mod').selectOption('Right')
   assert.equal(await page.locator('h1').innerText(), 'Cosy Catastrophe')
+  await go('Step algorithm')
+  assert.equal(await page.locator('.routeExample').count(), 5)
+  await go('Practice')
   assert.deepEqual(errs, [])
   console.log('Browser workflow passed')
 } catch (e) {

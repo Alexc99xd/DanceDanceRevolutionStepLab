@@ -1,5 +1,7 @@
 import { mediaStore, type Media } from './pack'
 import { useSongMedia } from './media'
+import { Algorithm } from './Algorithm'
+import { Route } from 'lucide-react'
 import { Scoring } from './Scoring'
 import { ChartNoAxesColumn } from 'lucide-react'
 import { decodeGuide, Published, routeKey } from './guides'
@@ -41,7 +43,8 @@ import { current, solve } from './solver'
 import { Deck, Editor, RangeDialog } from './Learn'
 import { type Card, restoreCards } from './review'
 import { Player, Overview, Playback, Range } from './Practice'
-import { Import, TimingForm, Settings, Help, Library } from './Dialogs'
+import { Import, TimingForm, Settings, Help } from './Dialogs'
+import { Library, initialLibrary } from './Library'
 
 let defaults: Chart[] = []
 const demo: Chart = {
@@ -56,8 +59,8 @@ const demo: Chart = {
   notes: [0, 1, 2, 3].map((lane, beat) => ({ lane, beat })),
 }
 type ModalType = 'seed' | 'help' | 'import' | 'timing' | 'settings' | 'library' | 'loop' | 'save' | null
-const pages = ['Practice', 'Chart editor', 'Review deck', 'Scoring']
-const icons = [PlayCircle, Grid2X2, Layers, ChartNoAxesColumn]
+const pages = ['Practice', 'Chart editor', 'Review deck', 'Scoring', 'Step algorithm']
+const icons = [PlayCircle, Grid2X2, Layers, ChartNoAxesColumn, Route]
 function useStored<T>(
   key: string,
   initial: () => T,
@@ -117,6 +120,7 @@ function App() {
   const [labels, setLabels] = useStored('labels', () => true)
   const timer = useMemo(() => clock(c), [c])
   const opts = c.settings ?? preferences
+  const [library, setLibrary] = useState(initialLibrary)
   const [published, setPublished] = useState<Chart[]>([])
   useEffect(() => {
     fetch('./guides/index.json', { cache: 'no-cache' })
@@ -545,6 +549,7 @@ function App() {
             />
           )}
         </div>
+        {page === 4 && <Algorithm opts={opts} settings={() => dialog('settings')} />}
         {page === 3 && (
           <Scoring
             rows={rows}
@@ -619,6 +624,8 @@ function App() {
       {modal === 'seed' && <GuideDialog c={c} opts={opts} rows={rows} close={close} load={load} />}
       {modal === 'library' && (
         <Library
+          view={library}
+          setView={setLibrary}
           charts={[
             ...charts.filter(
               (a) =>
@@ -630,8 +637,7 @@ function App() {
             ...published,
           ]}
           selected={c}
-          active={c.id}
-          load={(a) => load(a)}
+          load={load}
           close={close}
           open={() => open('import')}
         />

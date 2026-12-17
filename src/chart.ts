@@ -56,6 +56,7 @@ export function technique(value: unknown): Strategy {
 export type Options = {
   strategy: Strategy
   brackets: boolean
+  jumpUp?: Foot
   sideSwitch?: number
   verticalSwitch?: number
   version?: number
@@ -68,7 +69,7 @@ export type Options = {
 }
 export const defaultSideSwitch = 340
 export const defaultVerticalSwitch = 350
-export function usesVerticalSwitch(mode: Strategy) {
+export function usesSwitchThresholds(mode: Strategy) {
   return mode !== 'Least technical' && mode !== 'Preserve stamina'
 }
 export const defaultThreshold = 180

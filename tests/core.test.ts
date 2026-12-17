@@ -1061,3 +1061,35 @@ test('release near a tail is a warned fallback after full holds and handoffs', (
   assert.ok(full[1].tags.includes('Footswitch freeze'))
   assert.equal(full[1].issue, undefined)
 })
+
+test('a side freeze ending on the opposite tap leaves the free foot in place for the jump', () => {
+  const c = phrase('RDULUDULL', 160)
+  c.notes[0].end = 3.5
+  c.notes.push({ beat: 4, lane: 3 })
+  for (const threshold of [100, 180]) {
+    const rows = solve(c, { ...defaultOptions, threshold })
+    assert.equal(rows[7].hits[0].foot, 'L')
+    assert.ok(rows[7].tags.includes('Double step'))
+  }
+})
+test('vertical jump preference survives a shared guide and respects pins', () => {
+  const c = phrase('DU')
+  c.notes[1].beat = 0
+  for (const jumpUp of ['L', 'R'] as const) {
+    const opts = { ...defaultOptions, jumpUp }
+    const rows = solve(c, opts)
+    assert.equal(rows[0].hits.find((h) => h.lane === 2)?.foot, jumpUp)
+    assert.equal(decodeGuide(encodeGuide(c, opts, rows)).settings?.jumpUp, jumpUp)
+  }
+  c.notes[1].foot = 'L'
+  assert.equal(solve(c, { ...defaultOptions, jumpUp: 'R' })[0].hits.find((h) => h.lane === 2)?.foot, 'L')
+})
+test('automatic playstyles ignore both switch sliders', () => {
+  for (const strategy of ['Least technical', 'Preserve stamina'] as const) {
+    for (const pair of ['LL', 'RR', 'UU', 'DD']) {
+      const run = (n: number) =>
+        solve(phrase(pair, 300), { ...defaultOptions, strategy, sideSwitch: n, verticalSwitch: n })
+      assert.deepEqual(run(80), run(500))
+    }
+  }
+})
