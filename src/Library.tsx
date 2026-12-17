@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { type Chart, countRows, isLocalImport } from './chart'
 import { Modal } from './Dialogs'
+import { packMediaUrl } from './mediaUrls'
 import './library.css'
 
 export const initialLibrary = { query: '', level: '', diff: '', folder: '', sort: 'title', page: 1 }
@@ -82,7 +83,7 @@ function SongCard({
   const heading = (
     <>
       {c.pack ? (
-        <img width="52" height="52" loading="lazy" alt="" src={'./guides/' + c.pack + '-cover.png'} />
+        <img width="52" height="52" loading="lazy" alt="" src={packMediaUrl(c.pack, '-cover.png')} />
       ) : (
         <span className="noCover">
           <Music2 />

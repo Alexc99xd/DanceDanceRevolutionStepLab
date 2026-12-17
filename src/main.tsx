@@ -1,5 +1,6 @@
 import { mediaStore, type Media } from './pack'
 import { useSongMedia } from './media'
+import { packMediaUrl } from './mediaUrls'
 import { Algorithm } from './Algorithm'
 import { Route } from 'lucide-react'
 import { Scoring } from './Scoring'
@@ -152,12 +153,11 @@ function App() {
   const m = measure(c, Math.min(beat, totalBeats(c) - 0.001))
   const pendingMedia = useRef<Media>()
   const localMedia = useSongMedia(c.mediaId)
-  const prefix = './guides/' + c.pack
   const media = c.pack
     ? {
-        cover: prefix + '-cover.png',
-        background: prefix + '-background.png',
-        music: prefix + '-music.ogg',
+        cover: packMediaUrl(c.pack, '-cover.png'),
+        background: packMediaUrl(c.pack, '-background.png'),
+        music: packMediaUrl(c.pack, '-music.ogg'),
       }
     : localMedia
   const [volume, setVolume] = useStored('volume', () => 0.5)

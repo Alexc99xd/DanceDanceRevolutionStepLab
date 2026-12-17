@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync, readFileSync, copyFileSync, statSync } from 'node:fs'
 import type { Chart } from '../src/chart'
 import { decodeGuide } from '../src/guides'
+import { R2_MEDIA_PACKS } from '../src/mediaUrls'
 import community from '../community.json'
 
 const dir = process.env.STEPLAB_CATALOG
@@ -24,6 +25,7 @@ for (const { id, name, seed } of community as { id: string; name: string; seed: 
 // Only ship original notes, community seeds and referenced song media.
 mkdirSync('dist/guides', { recursive: true })
 for (const pack of packs) {
+  if (R2_MEDIA_PACKS.has(pack)) continue
   for (const suffix of ['-cover.png', '-background.png', '-music.ogg']) {
     const file = pack + suffix
     if (!statSync(dir + '/' + file).size) throw Error('Missing media for ' + pack)
@@ -32,4 +34,8 @@ for (const pack of packs) {
 }
 writeFileSync('dist/guides/catalog.json', JSON.stringify(charts))
 writeFileSync('dist/guides/index.json', JSON.stringify(community))
-console.log('Packaged ' + charts.length + ' charts and ' + packs.size + ' songs')
+const mediaPacks = [...packs].filter((pack) => !R2_MEDIA_PACKS.has(pack)).length
+console.log(
+  'Packaged ' + charts.length + ' charts; ' + mediaPacks + ' songs with media; ' +
+    (packs.size - mediaPacks) + ' songs from R2',
+)

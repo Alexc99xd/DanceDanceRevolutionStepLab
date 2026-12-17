@@ -2,6 +2,12 @@
 
 StepLab is a four-panel DDR footwork trainer. Load a song from the library or import a chart image, choose a turn and footwork style, then loop a passage or review it from memory. Your browser calculates footwork on demand for the selected chart, turn and preferences. Image recognition also runs locally. Your edits, saved cards and preferences stay in local storage for the current browser profile and site address. Clearing site data removes those changes.
 
+## R2 media pilot
+
+ENDYMION's cover, background and OGG audio are served from the private Cloudflare R2 bucket through `worker/src/index.js`. The Worker only exposes its pilot allowlist and supports byte ranges for audio. `scripts/guides.ts` omits those three files from the Render release, while the chart catalog stays in the existing guide database.
+
+To move another song, upload its three `pack-<id>-cover.png`, `pack-<id>-background.png` and `pack-<id>-music.ogg` files to the `steplab-media` bucket, add those object names to `PUBLIC_PACK_FILES` in the Worker, and add `pack-<id>` to `R2_MEDIA_PACKS` in `src/mediaUrls.ts`. Deploy the Worker from `worker/` with `npx wrangler@latest deploy`, then deploy StepLab so the build omits that song's media.
+
 ## Run locally
 
 Use Node.js 22 and npm. On Windows, double-click **Start StepLab.cmd**. It installs the dependencies on first use. To start from a terminal, run `npm ci` followed by `npm start`. Open the address Vite prints, normally [localhost on port 5173](http://127.0.0.1:5173).
