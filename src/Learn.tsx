@@ -1,4 +1,4 @@
-import { Stage } from './Stage'
+import { Highway, Stage } from './Stage'
 import { ArrowIcon, TimingChart } from './Notes'
 import { useState, useMemo, useRef, useLayoutEffect } from 'react'
 import {
@@ -625,6 +625,27 @@ export function Deck({
     setSelected(id)
     setFocus(undefined)
   }
+  const playback = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (show) playback.current?.scrollIntoView({ block: 'nearest' })
+  }, [show])
+  const controls = card && (
+    <div className="line reviewControls">
+      <button onClick={() => run(!running)}>{running ? 'Pause pattern' : 'Play pattern'}</button>
+      <input
+        aria-label="Pattern position"
+        type="range"
+        min={card.start}
+        max={card.end}
+        step="0.01"
+        value={beat}
+        onChange={(e) => {
+          run(false)
+          setFocus(+e.target.value)
+        }}
+      />
+    </div>
+  )
   const index = list.indexOf(card)
   return (
     <div className="editgrid deck">
@@ -709,23 +730,7 @@ export function Deck({
                     setFocus(Math.max(card.start, (m - c.first) * 4))
                   }}
                 />
-                <div className="line reviewControls">
-                  <button onClick={() => run(!running)}>
-                    {running ? 'Pause pattern' : 'Play pattern'}
-                  </button>
-                  <input
-                    aria-label="Pattern position"
-                    type="range"
-                    min={card.start}
-                    max={card.end}
-                    step="0.01"
-                    value={beat}
-                    onChange={(e) => {
-                      run(false)
-                      setFocus(+e.target.value)
-                    }}
-                  />
-                </div>
+                {!show && controls}
                 {!show ? (
                   <button
                     className="primary"
@@ -769,11 +774,34 @@ export function Deck({
                         </button>
                       )}
                     </div>
-                    <Stage rows={rows} beat={beat} time={timer.time(beat)} />
                   </>
                 )}
               </div>
             </div>
+            {show && (
+              <div ref={playback}>
+                {controls}
+                <div className="reviewPlayback">
+                  <Stage both rows={rows} beat={beat} time={timer.time(beat)} />
+                  <Highway
+                    c={c}
+                    rows={rows.filter(
+                      (r) =>
+                        r.beat < card.end &&
+                        (r.beat >= card.start || r.hits.some((h) => h.end && h.end > card.start)),
+                    )}
+                    beat={beat}
+                    time={timer.time(beat)}
+                    reverse={reverse}
+                    zoom={1.8}
+                    onSeek={(b) => {
+                      run(false)
+                      setFocus(Math.max(card.start, b))
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <>

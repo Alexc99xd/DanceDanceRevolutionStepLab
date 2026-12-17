@@ -34,7 +34,7 @@ function Gradient({
 
 const Platform = memo(function Platform() {
   return (
-    <g>
+    <g id="dancePlatform">
       <defs>
         <Gradient id="rim" stops={['#fff', '#898b90', '#46494e', '#fafafa', '#95979a', '#fff']} />
         <Gradient
@@ -409,6 +409,7 @@ function BarPlayer({ poses, yaw }: { poses: Pose[]; yaw: number }) {
 
 export function Stage({
   background,
+  both = false,
   rows,
   time,
   beat,
@@ -418,6 +419,7 @@ export function Stage({
   time: number
   beat: number
   fun?: boolean
+  both?: boolean
   background?: string
 }) {
   const [view, setBar] = useState(false)
@@ -441,9 +443,9 @@ export function Stage({
                 : ''
   const showCue = cue && time - rows[i].time < 0.35
   return (
-    <section className="scene">
+    <section className={both ? 'scene pairedViews' : 'scene'}>
       {background && <img className="songBackdrop" alt="" src={background} />}
-      {fun ? (
+      {both ? null : fun ? (
         <div className="viewselect">No bar · Pad view</div>
       ) : (
         <div className="viewselect">
@@ -459,11 +461,10 @@ export function Stage({
           </select>
         </div>
       )}
-      {bar ? (
-        <BarPlayer poses={poses} yaw={barYaw(rows, i, time)} />
-      ) : (
+      {(bar || both) && <BarPlayer poses={poses} yaw={barYaw(rows, i, time)} />}
+      {(!bar || both) && (
         <svg className="pad" viewBox="-10 -10 320 324" aria-label="Pad with left and right feet">
-          <Platform />
+          {both ? <use href="#dancePlatform" /> : <Platform />}
           <Lights poses={poses} />
           {feetOrder.map((f, i) => (
             <Shoe key={f} foot={f} p={poses[i]} />

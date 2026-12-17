@@ -169,6 +169,11 @@ try {
   await go('Save card')
   await go('Review deck')
   await go('Reveal route')
+  const playback = page.locator('.reviewPlayback')
+  for (const selector of ['.pad', '.dancer', '.highway svg']) {
+    assert.ok(await playback.locator(selector).first().isVisible())
+  }
+  assert.equal(await playback.locator('select').count(), 0)
   await snap('deck')
   assert.equal(await page.getByText('How did it feel?').count(), 0)
   assert.ok(
@@ -179,6 +184,7 @@ try {
   )
   assert.ok(await page.locator('.strip').evaluate((el) => el.scrollTop > 0))
   await go('Next card')
+  assert.equal(await playback.count(), 0)
   await page.getByText('Test card').click()
   await go('Reveal route')
   await go('Practice loop')
