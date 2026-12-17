@@ -35,10 +35,22 @@ export default {
     const key = new URL(request.url).pathname.slice(1)
     if (!PUBLIC_PACK_FILES.has(key)) return new Response('Not found', { status: 404, headers })
 
-    const object =
-      request.method === 'HEAD'
-        ? await env.SONGS.head(key)
-        : await env.SONGS.get(key, { range: request.headers })
+    const rangeHeaders = request.headers.has('If-Range') ? undefined : request.headers
+    let object
+    try {
+      object =
+        request.method === 'HEAD'
+          ? await env.SONGS.head(key)
+          : await env.SONGS.get(key, { range: rangeHeaders })
+    } catch (error) {
+      if (error instanceof Error && error.message.endsWith('(10039)')) {
+        const head = await env.SONGS.head(key)
+        if (!head) return new Response('Not found', { status: 404, headers })
+        headers.set('Content-Range', `bytes */${head.size}`)
+        return new Response('Range not satisfiable', { status: 416, headers })
+      }
+      throw error
+    }
     if (!object) return new Response('Not found', { status: 404, headers })
 
     object.writeHttpMetadata(headers)
@@ -57,8 +69,15 @@ export default {
       }
     }
 
-    if (object.range) {
-      const { offset, length } = object.range
+    const range = object.range
+    if (
+      range &&
+      typeof range.offset === 'number' &&
+      typeof range.length === 'number' &&
+      range.length > 0 &&
+      range.length < object.size
+    ) {
+      const { offset, length } = range
       headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`)
       headers.set('Content-Length', String(length))
       return new Response(object.body, { status: 206, headers })
