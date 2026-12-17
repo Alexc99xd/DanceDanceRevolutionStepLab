@@ -1,6 +1,6 @@
 # StepLab
 
-StepLab is a four-panel DDR footwork trainer. Load one of 22 practice charts or import a chart image, choose a turn and footwork style, then loop a passage or review it from memory. A release precomputes guides for all four turns. Image recognition and replanning after edits run in your browser. Your edits, saved cards and preferences stay in local storage for the current browser profile and site address. Clearing site data removes those changes.
+StepLab is a four-panel DDR footwork trainer. Load a song from the library or import a chart image, choose a turn and footwork style, then loop a passage or review it from memory. Your browser calculates footwork on demand for the selected chart, turn and preferences. Image recognition also runs locally. Your edits, saved cards and preferences stay in local storage for the current browser profile and site address. Clearing site data removes those changes.
 
 ## Run locally
 
@@ -47,7 +47,7 @@ Nobore can import a seed for review, give it a short descriptive name, and add a
 [{ "id": "community-spin-01", "name": "No-bar spins", "seed": "SL1.…" }]
 ```
 
-Run `npm run build` to validate and generate the guides. Preview the built site with `npx vite preview`, then publish via main. Publication depends on repository write access. Restrict main to Nobore for sole approval. The public site has no guide write endpoint.
+Run `npm run build` to validate and package community seeds. Preview the built site with `npx vite preview`, then publish via main. Publication depends on repository write access. Restrict main to Nobore for sole approval. The public site has no guide write endpoint.
 
 ### Passages to try
 
@@ -85,13 +85,13 @@ Format references include [simfile note data](https://github.com/garcia/simfile/
 
 The reader locates the grid and splits colored pixel clusters into lanes, arrows and hold tails. It snaps to a 48-tick beat grid. Printed labels and bar numbers vary by format. Filled short freezes are modeled as 1/16 of a beat. Check close subdivisions, partial hold tails and obscured timing markers. Camera photos, doubles charts, nonstandard time signatures, warps and scroll gimmicks are outside the supported formats.
 
-The shared catalog contains 63 Singles charts from 13 SM/SSC song packs. Songs are grouped alphabetically with difficulties ordered by level. The original screenshot samples are regression fixtures only.
+The shared catalog contains Singles charts grouped by song. Sorting by level lists individual charts. The original screenshot samples are regression fixtures only.
 
 ## Shared deployment
 
 Pushing StepLab main dispatches the Discrillion shared build with the existing StepLab Actions secret `SHARED_BUILD_DISPATCH_TOKEN`. The token needs Actions write access on Discrillion. The shared build publishes its tested container and requests the Render deployment. Keep the Render deploy hook in the shared repo.
 
-Discrillion supplies STEPLAB_CATALOG at build time. It contains catalog.json and the jacket, background and OGG for each pack. The build generates four turn guides per chart. The gateway synchronizes the release into steplab_guides in the shared SQLite database and removes retired entries in the same transaction. Check X-StepLab-Storage on /steplab/guides/catalog.json. Without a catalog the standalone app starts with a practice example and supports local imports.
+Discrillion supplies STEPLAB_CATALOG at build time. It contains catalog.json and the jacket, background and OGG for each pack. The gateway synchronizes the catalog, community index and media into steplab_guides in the shared SQLite database and removes retired entries in batches. Computed routes stay in browser memory. Check X-StepLab-Storage on /steplab/guides/catalog.json. Without a catalog the standalone app starts with a practice example and supports local imports.
 
 ## Build and verify
 

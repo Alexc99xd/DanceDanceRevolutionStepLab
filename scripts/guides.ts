@@ -1,38 +1,35 @@
-import { mkdirSync, writeFileSync, readFileSync, cpSync } from 'node:fs'
-import { Chart, turned, turns, defaultOptions } from '../src/chart'
-import { decodeGuide, routeKey } from '../src/guides'
-import { solve } from '../src/solver'
-const dir = process.env.STEPLAB_CATALOG
-const charts: Chart[] = dir ? JSON.parse(readFileSync(dir + '/catalog.json', 'utf8')) : []
-if (dir) {
-  if (!charts.length) throw Error('Empty catalog')
-  for (const { pack } of charts) {
-    if (!pack || !/^pack-[a-z0-9]+$/.test(pack)) throw Error('Invalid pack')
-    for (const suffix of ['-cover.png', '-background.png', '-music.ogg'])
-      if (!readFileSync(dir + '/' + pack + suffix).length) throw Error('Missing media')
-  }
-  cpSync(dir, 'dist/guides', { recursive: true })
-}
+import { mkdirSync, writeFileSync, readFileSync, copyFileSync, statSync } from 'node:fs'
+import type { Chart } from '../src/chart'
+import { decodeGuide } from '../src/guides'
 import community from '../community.json'
 
-mkdirSync('dist/guides', { recursive: true })
-writeFileSync('dist/guides/catalog.json', JSON.stringify(charts))
+const dir = process.env.STEPLAB_CATALOG
+const charts: Chart[] = dir ? JSON.parse(readFileSync(dir + '/catalog.json', 'utf8')) : []
+if (dir && !charts.length) throw Error('Empty catalog')
 const ids = new Set<string>()
-function save(chart: Chart) {
-  const opts = chart.settings ?? defaultOptions
-  const id = chart.id
-  if (ids.has(id) || !/^[-~a-zA-Z0-9_]+$/.test(id)) throw Error('Invalid or duplicate guide ID')
+const packs = new Set<string>()
+for (const { id, pack } of charts) {
+  if (!pack || !/^pack-[a-z0-9]+$/.test(pack)) throw Error('Invalid pack')
+  if (!id || !/^[-a-zA-Z0-9_]+$/.test(id) || ids.has(id)) throw Error('Invalid or duplicate chart ID')
+  packs.add(pack)
   ids.add(id)
-  writeFileSync(
-    'dist/guides/' + id + '.json',
-    JSON.stringify({ key: routeKey(chart, opts), rows: solve(chart, opts) }),
-  )
 }
-for (const chart of charts as Chart[]) for (const turn of turns) save(turned(chart, turn))
 for (const { id, name, seed } of community as { id: string; name: string; seed: string }[]) {
-  if (!/^community-[a-z0-9-]+$/.test(id) || !name.trim() || name.length > 80)
+  if (!/^community-[a-z0-9-]+$/.test(id) || ids.has(id) || !name.trim() || name.length > 80)
     throw Error('Check community ID or name')
-  save(decodeGuide(seed, id))
+  ids.add(id)
+  decodeGuide(seed, id)
 }
+
+// Only ship original notes, community seeds and referenced song media.
+mkdirSync('dist/guides', { recursive: true })
+for (const pack of packs) {
+  for (const suffix of ['-cover.png', '-background.png', '-music.ogg']) {
+    const file = pack + suffix
+    if (!statSync(dir + '/' + file).size) throw Error('Missing media for ' + pack)
+    copyFileSync(dir + '/' + file, 'dist/guides/' + file)
+  }
+}
+writeFileSync('dist/guides/catalog.json', JSON.stringify(charts))
 writeFileSync('dist/guides/index.json', JSON.stringify(community))
-console.log('Built ' + ids.size + ' practice guides')
+console.log('Packaged ' + charts.length + ' charts and ' + packs.size + ' songs')

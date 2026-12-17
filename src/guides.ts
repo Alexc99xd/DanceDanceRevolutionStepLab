@@ -6,8 +6,6 @@ import {
   defaultThreshold,
   defaultSideSwitch,
   defaultVerticalSwitch,
-  thresholdFor,
-  scoobieFor,
   strategies,
   turns,
   defaultOptions,
@@ -208,20 +206,3 @@ export function decodeGuide(seed: string, id = 'seed-' + Date.now()): Chart {
   return c
 }
 export type Published = { id: string; name: string; seed: string }
-export function routeKey(c: Chart, o: Options) {
-  return JSON.stringify([
-    c.bpm,
-    c.events,
-    c.notes,
-    c.mines,
-    c.strategies,
-    o.strategy,
-    o.brackets,
-    ...(o.jumpUp ? [o.jumpUp] : []),
-    o.sideSwitch ?? defaultSideSwitch,
-    o.verticalSwitch ?? defaultVerticalSwitch,
-    !!o.fun,
-    !!o.ghosts,
-    strategies.map((s) => [thresholdFor(o, s), scoobieFor(o, s)]),
-  ])
-}

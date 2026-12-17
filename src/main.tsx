@@ -4,10 +4,9 @@ import { Algorithm } from './Algorithm'
 import { Route } from 'lucide-react'
 import { Scoring } from './Scoring'
 import { ChartNoAxesColumn } from 'lucide-react'
-import { decodeGuide, Published, routeKey } from './guides'
+import { decodeGuide, Published } from './guides'
 import { restoreOptions, thresholdFor, scoobieFor, turned, turns, Turn } from './chart'
 import { GuideDialog } from './Dialogs'
-import type { Row } from './solver'
 import { NoteDefs } from './Notes'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -132,27 +131,7 @@ function App() {
       })
       .catch(() => {}) // Offline and Vite dev still have bundled charts.
   }, [])
-  const [cache, setCache] = useState<{ chart: Chart; opts: Options; rows: Row[] }>()
-  useEffect(() => {
-    if (!defaults.some((d) => d.id === (c.baseId ?? c.id)) && !published.some((d) => d.id === c.id))
-      return
-    const controller = new AbortController()
-    fetch('./guides/' + encodeURIComponent(c.id) + '.json', {
-      signal: controller.signal,
-      cache: 'no-cache',
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (!controller.signal.aborted && data.key === routeKey(c, opts) && Array.isArray(data.rows))
-          setCache({ chart: c, opts, rows: data.rows })
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [c, opts, published])
-  const rows = useMemo(
-    () => (cache?.chart === c && cache.opts === opts ? cache.rows : solve(c, opts)),
-    [cache, c, opts],
-  )
+  const rows = useMemo(() => solve(c, opts), [c, opts])
   const [cards, setCards] = useStored<Card[]>('cards', () => [], restoreCards)
   const [undoStack, setUndo] = useState<Chart[]>([])
   const [time, setTime] = useState(() =>
