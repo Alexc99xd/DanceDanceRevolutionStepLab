@@ -306,3 +306,36 @@
     min-height: 420px;
   }
 }
+
+.localEntry {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.localEntry .songCard {
+  padding-right: 48px;
+  width: 100%;
+}
+.deleteImport {
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 18px);
+  color: #f3a7b2;
+}
+.deleteImport:hover {
+  background: #432631;
+  color: #ffb7bf;
+}
+.deleteTitle {
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.confirmDelete {
+  background: #ff99aa;
+  color: #230611;
+  border-color: transparent;
+  font-weight: 700;
+}
+.confirmDelete:hover {
+  background: #ffb5c0;
+}

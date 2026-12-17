@@ -8,6 +8,7 @@ Use Node.js 22 and npm. On Windows, double-click **Start StepLab.cmd**. It insta
 
 ## Practice
 
+- To delete a local chart, open Choose a chart, select Imports or Seeds in the folder filter, then click the trash icon beside the chart. Confirm to remove its local edits, turns, media and review cards. The original files remain on your computer.
 - Click the song title to search by song, artist or guide name. The library sorts by level and filters by level, difficulty and folder (source, imports, seeds or community). It contains the supplied songs, not a full DDR catalog.
 - **Turn** offers Normal, Mirror (swap Left and Right only), Left (90° counterclockwise) and Right (90° clockwise). Each variation gets its own footwork, edits and review cards. New turns use the normal chart when available. Existing turns keep their own edits. The first visit opens AFRONOVA at measure 19. Use Home to start from the beginning.
 - Space starts or pauses. Left and right arrows move one step. Hold Shift with a horizontal arrow to seek five seconds. Select a measure to seek there or **Loop** a range. The hand button toggles the supplied clap, trimmed to 200 ms. Song volume and Song offset are saved across songs in this browser. New listeners start at 50% volume. If music is early, press **+** to delay it. If it’s late, press **−** to hear it sooner. Each press adjusts all songs by 5 ms. The reset button returns to the chart’s original timing.

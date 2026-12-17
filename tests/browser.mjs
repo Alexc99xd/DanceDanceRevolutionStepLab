@@ -280,6 +280,31 @@ try {
   assert.equal(await page.locator('h1').innerText(), 'Mine test')
   await page.reload({ waitUntil: 'networkidle' })
   assert.equal(await page.locator('h1').innerText(), 'Mine test')
+  await page.getByLabel('Turn mod').selectOption('Mirror')
+  await go('Save to deck')
+  await page.getByLabel('Card name').fill('Imported card')
+  await go('Save card')
+  await page.getByTitle('Choose chart').click()
+  await page.getByLabel('Folder').selectOption('Imports')
+  await go('Delete local import Mine test Hard 9')
+  await go('Cancel')
+  await go('Delete local import Mine test Hard 9')
+  await go('Delete import')
+  await page.getByRole('button', { name: 'Delete import', exact: true }).waitFor({ state: 'detached' })
+  await page.reload({ waitUntil: 'networkidle' })
+  assert.notEqual(await page.locator('h1').innerText(), 'Mine test')
+  assert.equal(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sl-charts')).some((c) => c.title === 'Mine test'),
+    ),
+    false,
+  )
+  assert.equal(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sl-cards')).some((c) => c.name === 'Imported card'),
+    ),
+    false,
+  )
   if (fs.existsSync(base)) {
     await go('Import chart')
     const file = base + '/IMG_5652.png'

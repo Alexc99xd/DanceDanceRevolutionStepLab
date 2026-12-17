@@ -34,6 +34,7 @@ import {
   measure,
   totalBeats,
   countRows,
+  isLocalImport,
   Options,
   technique,
 } from './chart'
@@ -377,6 +378,37 @@ function App() {
     close()
     nav(0)
   }
+  async function deleteImport(target: Chart) {
+    if (!isLocalImport(target) || !charts.includes(target)) return
+    const base = target.baseId ?? target.id
+    const removed = new Set(
+      charts.filter((d) => isLocalImport(d) && (d.baseId ?? d.id) === base).map((d) => d.id),
+    )
+    const remaining = charts.filter((d) => !removed.has(d.id))
+    const nextCards = cards.filter((card) => !removed.has(card.chart))
+    // Check persistence before dropping the only browser copy of the media.
+    const previous = localStorage.getItem('sl-charts')
+    localStorage.setItem('sl-charts', JSON.stringify(personalCharts(remaining)))
+    if (target.mediaId && !remaining.some((d) => d.mediaId === target.mediaId)) {
+      try {
+        await mediaStore(target.mediaId, null)
+      } catch (err) {
+        if (previous !== null) localStorage.setItem('sl-charts', previous)
+        throw err
+      }
+    }
+    setCharts(remaining)
+    setCards(nextCards)
+    if (removed.has(c.id)) {
+      const fallback = remaining.find((d) => d.id === defaults[0].id) ?? remaining[0]
+      setActive(fallback.id)
+      setUndo([])
+      setLoop(null)
+      last.current = 0
+      setTime(0)
+      nav(0)
+    }
+  }
   function changeTurn(turn: Turn) {
     play(false)
     const base = charts.find((a) => a.id === c.baseId) ?? c
@@ -603,6 +635,7 @@ function App() {
       {modal === 'seed' && <GuideDialog c={c} opts={opts} rows={rows} close={close} load={load} />}
       {modal === 'library' && (
         <Library
+          remove={deleteImport}
           view={library}
           setView={setLibrary}
           charts={[

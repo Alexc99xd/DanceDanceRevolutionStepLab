@@ -30,6 +30,13 @@ export type Chart = {
   warnings?: string[]
   strategies?: Record<number, Preferences>
 }
+export function isLocalImport(c: Chart) {
+  return (
+    !c.pack &&
+    !c.guide &&
+    (c.id.startsWith('local-') || (c.source === 'Seed' && c.id.startsWith('seed-')))
+  )
+}
 export type Foot = 'L' | 'R'
 export const strategies = [
   'Play as intended',

@@ -87,18 +87,19 @@ export async function readPack(files: File[]) {
   return songs
 }
 
-// Keep recordings and images out of localStorage, generated guides and seeds.
-export function mediaStore(id: string, media?: Media) {
+// Omit media to read, pass a recording to save, or explicitly pass null to delete.
+export function mediaStore(id: string, media?: Media | null) {
   return new Promise<Media | undefined>((resolve, reject) => {
     const open = indexedDB.open('steplab-media', 1)
     open.onupgradeneeded = () => open.result.createObjectStore('songs')
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
       const db = open.result
-      const tx = db.transaction('songs', media ? 'readwrite' : 'readonly')
+      const tx = db.transaction('songs', media === undefined ? 'readonly' : 'readwrite')
       const store = tx.objectStore('songs')
-      const req = media ? store.put(media, id) : store.get(id)
-      tx.oncomplete = () => resolve(media ?? req.result)
+      const req =
+        media === undefined ? store.get(id) : media === null ? store.delete(id) : store.put(media, id)
+      tx.oncomplete = () => resolve(media === undefined ? req.result : (media ?? undefined))
       tx.onabort = () => reject(tx.error)
       db.close()
     }

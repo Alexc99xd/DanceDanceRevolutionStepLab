@@ -1,6 +1,15 @@
-import { useRef } from 'react'
-import { ArrowDownUp, Check, ChevronLeft, ChevronRight, Music2, Search, Upload } from 'lucide-react'
-import { type Chart, countRows } from './chart'
+import { useRef, useState } from 'react'
+import {
+  ArrowDownUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Music2,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { type Chart, countRows, isLocalImport } from './chart'
 import { Modal } from './Dialogs'
 import './library.css'
 
@@ -61,7 +70,9 @@ function SongCard({
   group,
   selected,
   load,
+  requestRemoval,
 }: {
+  requestRemoval: (chart: Chart) => void
   group: Chart[]
   selected: Chart
   load: (c: Chart) => void
@@ -97,13 +108,28 @@ function SongCard({
       </span>
     </>
   )
-  if (!c.pack)
-    return (
+  if (!c.pack) {
+    const select = (
       <button className="songCard" aria-pressed={current(c)} onClick={() => load(c)}>
         {heading}
         {current(c) && <Check />}
       </button>
     )
+    if (!isLocalImport(c)) return select
+    return (
+      <div className="localEntry">
+        {select}
+        <button
+          className="icon deleteImport"
+          title="Delete local import"
+          aria-label={'Delete local import ' + c.title + ' ' + c.level}
+          onClick={() => requestRemoval(c)}
+        >
+          <Trash2 />
+        </button>
+      </div>
+    )
+  }
   return (
     <article className={'songCard' + (group.length === 1 ? ' singleChart' : '')} aria-label={c.title}>
       {heading}
@@ -131,11 +157,13 @@ export function Library({
   selected,
   view,
   setView,
+  remove,
   load,
   close,
   open,
 }: {
   charts: Chart[]
+  remove: (c: Chart) => Promise<void>
   selected: Chart
   view: View
   setView: (view: View) => void
@@ -143,6 +171,33 @@ export function Library({
   close: () => void
   open: () => void
 }) {
+  const [target, confirm] = useState<Chart>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  function cancel() {
+    if (!busy) {
+      confirm(undefined)
+      setError('')
+    }
+  }
+  async function removeConfirmed(chart: Chart) {
+    setBusy(true)
+    try {
+      await remove(chart)
+      const rest = charts.filter((d) => d !== chart)
+      if (
+        (view.folder && !rest.some((d) => folder(d) === view.folder)) ||
+        (view.diff && !rest.some((d) => difficulty(d) === view.diff)) ||
+        (view.level && !rest.some((d) => level(d) === +view.level))
+      )
+        change(initialLibrary)
+      confirm(undefined)
+    } catch {
+      setError('Could not finish deleting this import. Check browser storage permissions and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const results = useRef<HTMLDivElement>(null)
   const { rows, total, songs, page, pages } = browse(charts, view)
   function change(update: Partial<View>) {
@@ -152,136 +207,168 @@ export function Library({
   const filtered = view.query || view.level || view.diff || view.folder
   const nearby = Math.max(2, Math.min(page - 1, pages - 3))
   return (
-    <Modal
-      title="Choose a chart"
-      className="chartPicker"
-      close={close}
-      action={
-        <button className="pickerImport" onClick={open} aria-label="Import chart">
-          <Upload /> Import<span> chart</span>
-        </button>
-      }
-    >
-      <div className="pickerFilters">
-        <label className="songSearch">
-          <Search size={17} />
-          <input
-            type="search"
-            aria-label="Search songs"
-            placeholder="Search songs, artists or guides"
-            value={view.query}
-            onChange={(e) => change({ query: e.target.value })}
-          />
-        </label>
-        <select
-          aria-label="Level"
-          value={view.level}
-          onChange={(e) => change({ level: e.target.value })}
-        >
-          <option value="">All levels</option>
-          {[...new Set(charts.map(level))]
-            .filter(Boolean)
-            .sort((a, b) => a - b)
-            .map((n) => (
-              <option key={n} value={n}>
-                Lv {n}
-              </option>
-            ))}
-        </select>
-        <select
-          aria-label="Difficulty"
-          value={view.diff}
-          onChange={(e) => change({ diff: e.target.value })}
-        >
-          <option value="">All difficulties</option>
-          {[...new Set(charts.map(difficulty))].filter(Boolean).map((d) => (
-            <option key={d}>{d}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Folder"
-          value={view.folder}
-          onChange={(e) => change({ folder: e.target.value })}
-        >
-          <option value="">All folders</option>
-          {[...new Set(charts.map(folder))].sort().map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
-        <label className="songSort">
-          <ArrowDownUp size={16} />
+    <>
+      <Modal
+        title="Choose a chart"
+        className="chartPicker"
+        close={close}
+        action={
+          <button className="pickerImport" onClick={open} aria-label="Import chart">
+            <Upload /> Import<span> chart</span>
+          </button>
+        }
+      >
+        <div className="pickerFilters">
+          <label className="songSearch">
+            <Search size={17} />
+            <input
+              type="search"
+              aria-label="Search songs"
+              placeholder="Search songs, artists or guides"
+              value={view.query}
+              onChange={(e) => change({ query: e.target.value })}
+            />
+          </label>
           <select
-            aria-label="Sort by"
-            value={view.sort}
-            onChange={(e) => change({ sort: e.target.value })}
+            aria-label="Level"
+            value={view.level}
+            onChange={(e) => change({ level: e.target.value })}
           >
-            <option value="title">Title A–Z</option>
-            <option value="artist">Artist A–Z</option>
-            <option value="low">Level ↑</option>
-            <option value="high">Level ↓</option>
-            <option value="bpm">BPM ↓</option>
+            <option value="">All levels</option>
+            {[...new Set(charts.map(level))]
+              .filter(Boolean)
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  Lv {n}
+                </option>
+              ))}
           </select>
-        </label>
-      </div>
-      <div className="pickerSummary">
-        <span role="status">
-          {songs} {songs === 1 ? 'song' : 'songs'} · {total.toLocaleString()}{' '}
-          {total === 1 ? 'chart' : 'charts'}
-        </span>
-        {filtered && (
-          <button className="bare" onClick={() => change({ ...initialLibrary, sort: view.sort })}>
-            Clear filters
-          </button>
-        )}
-        {charts.some((a) => a.guide && a.title === selected.title) && (
-          <button
-            className="bare"
-            onClick={() => change({ ...initialLibrary, query: selected.title, folder: 'Community' })}
+          <select
+            aria-label="Difficulty"
+            value={view.diff}
+            onChange={(e) => change({ diff: e.target.value })}
           >
-            Community guides for this song
-          </button>
-        )}
-      </div>
-      <div className="library" ref={results}>
-        {!total && <p>No charts match these filters.</p>}
-        {rows.map((group) => (
-          <SongCard key={group[0].id} group={group} selected={selected} load={load} />
-        ))}
-      </div>
-      {pages > 1 && (
-        <div className="pickerPages" role="navigation" aria-label="Chart pages">
-          <button
-            disabled={page === 1}
-            aria-label="Previous page"
-            onClick={() => change({ page: page - 1 })}
+            <option value="">All difficulties</option>
+            {[...new Set(charts.map(difficulty))].filter(Boolean).map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Folder"
+            value={view.folder}
+            onChange={(e) => change({ folder: e.target.value })}
           >
-            <ChevronLeft />
-            <span>Previous</span>
-          </button>
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => {
-            if (pages > 7 && n !== 1 && n !== pages && (n < nearby || n > nearby + 2))
-              return n === 2 || n === pages - 1 ? <span key={n}>…</span> : null
-            return (
-              <button
-                key={n}
-                aria-label={'Page ' + n}
-                aria-current={page === n ? 'page' : undefined}
-                onClick={() => change({ page: n })}
-              >
-                {n}
-              </button>
-            )
-          })}
-          <button
-            disabled={page === pages}
-            aria-label="Next page"
-            onClick={() => change({ page: page + 1 })}
-          >
-            <span>Next</span>
-            <ChevronRight />
-          </button>
+            <option value="">All folders</option>
+            {[...new Set(charts.map(folder))].sort().map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+          <label className="songSort">
+            <ArrowDownUp size={16} />
+            <select
+              aria-label="Sort by"
+              value={view.sort}
+              onChange={(e) => change({ sort: e.target.value })}
+            >
+              <option value="title">Title A–Z</option>
+              <option value="artist">Artist A–Z</option>
+              <option value="low">Level ↑</option>
+              <option value="high">Level ↓</option>
+              <option value="bpm">BPM ↓</option>
+            </select>
+          </label>
         </div>
+        <div className="pickerSummary">
+          <span role="status">
+            {songs} {songs === 1 ? 'song' : 'songs'} · {total.toLocaleString()}{' '}
+            {total === 1 ? 'chart' : 'charts'}
+          </span>
+          {filtered && (
+            <button className="bare" onClick={() => change({ ...initialLibrary, sort: view.sort })}>
+              Clear filters
+            </button>
+          )}
+          {charts.some((a) => a.guide && a.title === selected.title) && (
+            <button
+              className="bare"
+              onClick={() => change({ ...initialLibrary, query: selected.title, folder: 'Community' })}
+            >
+              Community guides for this song
+            </button>
+          )}
+        </div>
+        <div className="library" ref={results}>
+          {!total && <p>No charts match these filters.</p>}
+          {rows.map((group) => (
+            <SongCard
+              requestRemoval={confirm}
+              key={group[0].id}
+              group={group}
+              selected={selected}
+              load={load}
+            />
+          ))}
+        </div>
+        {pages > 1 && (
+          <div className="pickerPages" role="navigation" aria-label="Chart pages">
+            <button
+              disabled={page === 1}
+              aria-label="Previous page"
+              onClick={() => change({ page: page - 1 })}
+            >
+              <ChevronLeft />
+              <span>Previous</span>
+            </button>
+            {Array.from({ length: pages }, (_, i) => i + 1).map((n) => {
+              if (pages > 7 && n !== 1 && n !== pages && (n < nearby || n > nearby + 2))
+                return n === 2 || n === pages - 1 ? <span key={n}>…</span> : null
+              return (
+                <button
+                  key={n}
+                  aria-label={'Page ' + n}
+                  aria-current={page === n ? 'page' : undefined}
+                  onClick={() => change({ page: n })}
+                >
+                  {n}
+                </button>
+              )
+            })}
+            <button
+              disabled={page === pages}
+              aria-label="Next page"
+              onClick={() => change({ page: page + 1 })}
+            >
+              <span>Next</span>
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+      </Modal>
+      {target && (
+        <Modal title="Delete local import?" close={cancel}>
+          <p className="deleteTitle">
+            <strong>{target.title}</strong> {target.level}
+          </p>
+          <p>
+            This removes the chart, its edits, turns, saved media and review cards from this browser.
+            Your original files stay on your computer.
+          </p>
+          {error && (
+            <div className="warning" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="actions">
+            <button disabled={busy} onClick={cancel}>
+              Cancel
+            </button>
+            <button disabled={busy} className="confirmDelete" onClick={() => removeConfirmed(target)}>
+              Delete import
+            </button>
+          </div>
+        </Modal>
       )}
-    </Modal>
+    </>
   )
 }
