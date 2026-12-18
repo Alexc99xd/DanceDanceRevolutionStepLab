@@ -7,7 +7,10 @@ const ORIGINS = new Set([
 
 // Serve song media only. The bucket remains private and this Worker is read only.
 const PUBLIC_MEDIA_FILE = /^pack-[a-z0-9]+-(?:cover|background)\.png$|^pack-[a-z0-9]+-music\.ogg$/
-const BATCH_PREFIXES = Array.from({ length: 8 }, (_, index) => `batch-${index + 1}/`)
+const BATCH_PREFIXES = [
+  ...Array.from({ length: 8 }, (_, index) => `batch-${index + 1}/`),
+  ...Array.from({ length: 4 }, (_, index) => `DDR-A-batch-${String(index + 2).padStart(2, '0')}/`),
+]
 
 async function getObject(env, key, range) {
   for (const candidate of [key, ...BATCH_PREFIXES.map((prefix) => prefix + key)]) {
