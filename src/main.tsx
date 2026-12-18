@@ -495,7 +495,7 @@ function App() {
       <main className="shell">
         {page === -1 ? <Home practice={() => nav(0)} /> : <>
         <div className="song">
-          <button className="songselect bare" title="Choose chart" onClick={() => dialog('library')}>
+          <button className="songselect bare" title="Choose a chart" aria-label={'Choose a chart. Current song: ' + c.title} onClick={() => dialog('library')}>
             {media.cover ? (
               <img src={media.cover} alt="Song jacket" />
             ) : c.id === '5650' || c.title === 'AFRONOVA' ? (
@@ -506,6 +506,7 @@ function App() {
               </span>
             )}
             <div className="songname">
+              <span className="chooseChartLabel">Choose a chart <ChevronDown size={15} /></span>
               <div className="line">
                 <h1>{c.title}</h1>
                 <ChevronDown size={20} />

@@ -6,14 +6,18 @@ import { solve } from './solver'
 
 const example: Chart = {
   id: 'home-demo', title: 'Example pattern', artist: '', level: '', source: 'Example',
-  bpm: 120, first: 1, events: [], notes: [0, 1, 2, 3, 2, 1, 0, 2].map((lane, beat) => ({ lane, beat })),
+  bpm: 200, first: 1, events: [],
+  notes: [...'LDRLURLLDRR'].map((direction, i) => ({
+    lane: 'LDUR'.indexOf(direction), beat: i / 2,
+    ...(i >= 6 ? { foot: (i === 9 ? 'R' : 'L') as 'L' | 'R' } : {}),
+  })),
 }
 export function Home({ practice }: { practice: () => void }) {
   const rows = useMemo(() => solve(example, defaultOptions), [])
   const [time, setTime] = useState(0)
   useEffect(() => {
     let frame = 0, start = performance.now()
-    const tick = (now: number) => { setTime(((now - start) / 1000) % 4); frame = requestAnimationFrame(tick) }
+    const tick = (now: number) => { setTime((((now - start) / 1000) * 0.65) % 2.1); frame = requestAnimationFrame(tick) }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [])
@@ -25,8 +29,8 @@ export function Home({ practice }: { practice: () => void }) {
         <button className="primary homeAction" onClick={practice}>Go to practice <ArrowRight /></button>
         <p className="homeHint">Choose a song, follow the feet, and loop the parts you want to learn.</p>
       </div>
-      <div className="homeDemo"><div className="homeDemoTitle"><strong>See the footwork</strong><span>Live example · Switch views below</span></div>
-        <Stage rows={rows} time={time} beat={time * 2} initialBar />
+      <div className="homeDemo"><div className="homeDemoTitle"><strong>See the footwork</strong><span>Crossover · Crossunder · Scoobie · Foot switch</span></div>
+        <Stage rows={rows} time={time} beat={time * example.bpm / 60} initialBar />
       </div>
     </section>
     <section className="homeGuide"><div><span className="homeEyebrow">GETTING STARTED</span><h2>How to use StepLab</h2><p>Start with a chart, then explore a route that works for you.</p></div>
