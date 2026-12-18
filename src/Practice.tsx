@@ -67,6 +67,7 @@ export type Playback = {
     setDelay: (n: number) => void
   }
   labels: boolean
+  centeredLabels: boolean
   zoom: number
   setZoom: (n: number) => void
   opts: Options
@@ -161,6 +162,7 @@ export function Player(p: Playback) {
             beat={beat}
             reverse={reverse}
             labels={labels}
+            centeredLabels={p.centeredLabels}
             zoom={zoom}
             onSeek={(b) => seek(timer.time(b))}
           />
@@ -247,7 +249,7 @@ export function Player(p: Playback) {
                 value={speed}
                 onChange={(e) => setSpeed(+e.target.value)}
               >
-                {[0.25, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1, 1.1, 1.25, 1.5, 2].map((x) => (
+                {Array.from({ length: 36 }, (_, i) => (i + 5) / 20).map((x) => (
                   <option key={x} value={x}>
                     {x}×
                   </option>

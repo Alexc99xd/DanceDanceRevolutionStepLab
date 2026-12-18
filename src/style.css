@@ -2783,3 +2783,24 @@ dialog .thresholdGuide.scoobieExample svg {
     justify-content: space-between;
   }
 }
+.homePage { padding: 54px 0 24px; }
+.homeHero { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+.homeHero h1 { font-size: clamp(2.5rem, 4.3vw, 4.7rem); line-height: 1.05; letter-spacing: -.045em; margin: 18px 0; max-width: 12ch; }
+.homeHero p, .homeGuide > div > p, .homeMore p { color: #b7bad0; line-height: 1.7; font-size: 1.05rem; max-width: 60ch; }
+.homeEyebrow { color: #b59dff; font-size: .8rem; font-weight: 800; letter-spacing: .12em; }
+.homeAction { margin-top: 18px; padding: 15px 22px; }
+.homeHero .homeHint { font-size: .88rem; color: #969bb3; }
+.homeDemo { border: 1px solid #303244; border-radius: 20px; overflow: hidden; background: #151620; }
+.homeDemoTitle { display: flex; justify-content: space-between; gap: 12px; padding: 18px 22px; align-items: center; }
+.homeDemoTitle span { color: #aaaec7; font-size: .85rem; }
+.homeDemo .scene { min-height: 390px; }
+.homeGuide { padding: 74px 0 24px; }
+.homeGuide h2, .homeMore h2 { font-size: clamp(1.8rem, 3vw, 2.5rem); margin: 10px 0; }
+.homeCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 26px; }
+.homeCards article { background: #191a26; border: 1px solid #303244; border-radius: 16px; padding: 24px; }
+.homeCards svg { color: #b59dff; }
+.homeCards h3 { margin: 16px 0 8px; }
+.homeCards p { color: #b7bad0; line-height: 1.65; margin-bottom: 0; }
+.homeMore { padding: 35px 0 48px; }
+.homeMore button, .homeAction { display: inline-flex; align-items: center; gap: 10px; }
+@media (max-width: 800px) { .homePage { padding-top: 32px; } .homeHero { grid-template-columns: 1fr; gap: 28px; } .homeHero h1 { max-width: none; } .homeCards { grid-template-columns: 1fr; } .homeGuide { padding-top: 48px; } .homeDemo .scene { min-height: 320px; } }

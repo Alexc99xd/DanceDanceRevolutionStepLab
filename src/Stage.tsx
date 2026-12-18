@@ -414,6 +414,7 @@ export function Stage({
   time,
   beat,
   fun,
+  initialBar = false,
 }: {
   rows: Row[]
   time: number
@@ -421,8 +422,9 @@ export function Stage({
   fun?: boolean
   both?: boolean
   background?: string
+  initialBar?: boolean
 }) {
-  const [view, setBar] = useState(false)
+  const [view, setBar] = useState(initialBar)
   const bar = view && !fun
   const poses = frame(rows, time, beat)
   const i = current(rows, time)
@@ -496,6 +498,7 @@ export function Highway({
   beat,
   reverse,
   labels = true,
+  centeredLabels = false,
   zoom = 1,
   onSeek,
 }: {
@@ -505,6 +508,7 @@ export function Highway({
   beat: number
   reverse: boolean
   labels?: boolean
+  centeredLabels?: boolean
   zoom?: number
   onSeek?: (b: number) => void
 }) {
@@ -642,6 +646,7 @@ export function Highway({
                       cue={n.cue}
                       size={Math.min(n.cue ? 44 : 60, Math.max(10, spacing * 1.03))}
                       foot={labels ? n.foot : undefined}
+                      centered={centeredLabels}
                     />
                     {n.end && n.end - n.beat <= 0.1 && (
                       <path d="M-15 27H15L0 35Z" fill="#7fffad" stroke="#183f34" strokeWidth="2" />

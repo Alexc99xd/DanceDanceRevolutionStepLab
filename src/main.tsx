@@ -2,6 +2,7 @@ import { mediaStore, type Media } from './pack'
 import { useSongMedia } from './media'
 import { packMediaUrl } from './mediaUrls'
 import { Algorithm } from './Algorithm'
+import { Home } from './Home'
 import { Route } from 'lucide-react'
 import { Scoring } from './Scoring'
 import { ChartNoAxesColumn } from 'lucide-react'
@@ -119,6 +120,7 @@ function App() {
   const [reverse, setReverse] = useStored('reverse', () => false)
   const [zoom, setZoom] = useStored('zoom', () => 1.75)
   const [labels, setLabels] = useStored('labels', () => true)
+  const [centeredLabels, setCenteredLabels] = useStored('centered-labels', () => false)
   const timer = useMemo(() => clock(c), [c])
   const opts = c.settings ?? preferences
   const [library, setLibrary] = useState(initialLibrary)
@@ -144,7 +146,7 @@ function App() {
   const [loop, setLoop] = useState<Range | null>(null)
   const [modal, open] = useState<ModalType>(null),
     [pending, pendingSet] = useState<Chart | null>(null)
-  const [page, setPage] = useState(0),
+  const [page, setPage] = useState(-1),
     [sound, setSound] = useState(false)
   const audio = useRef<AudioContext>(),
     last = useRef(time)
@@ -448,6 +450,7 @@ function App() {
     setZoom,
     opts,
     labels,
+    centeredLabels,
     timer,
   }
   const start = (m - c.first) * 4
@@ -457,7 +460,7 @@ function App() {
       <NoteDefs />
       <header>
         <div className="shell headerinner">
-          <button className="brand bare" onClick={() => nav(0)} aria-label="StepLab home">
+          <button className="brand bare" onClick={() => nav(-1)} aria-label="StepLab home">
             <span className="tempMark" title="Temporary StepLab logo">
               <img src="./receptor.png" alt="" />
             </span>
@@ -490,6 +493,7 @@ function App() {
         </div>
       </header>
       <main className="shell">
+        {page === -1 ? <Home practice={() => nav(0)} /> : <>
         <div className="song">
           <button className="songselect bare" title="Choose chart" onClick={() => dialog('library')}>
             {media.cover ? (
@@ -622,6 +626,7 @@ function App() {
             }}
           />
         )}
+        </>}
         <footer>
           <span>StepLab</span>
           <a href="https://ko-fi.com/alexc99xd" target="_blank" rel="noopener noreferrer">
@@ -682,6 +687,8 @@ function App() {
           opts={opts}
           labels={labels}
           setLabels={setLabels}
+          centeredLabels={centeredLabels}
+          setCenteredLabels={setCenteredLabels}
           close={close}
           save={(o) => {
             if (c.settings) update({ ...c, settings: o })

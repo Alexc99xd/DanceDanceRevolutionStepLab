@@ -525,6 +525,8 @@ export function Settings({
   close,
   labels,
   setLabels,
+  centeredLabels,
+  setCenteredLabels,
 }: {
   reverse: boolean
   opts: Options
@@ -532,6 +534,8 @@ export function Settings({
   close: () => void
   labels: boolean
   setLabels: (b: boolean) => void
+  centeredLabels: boolean
+  setCenteredLabels: (b: boolean) => void
 }) {
   const [o, set] = useState<Options>(() => ({
     ...opts,
@@ -550,6 +554,7 @@ export function Settings({
     set({ ...o, strategy, thresholds: limits, scoobies })
   }
   const [labelDraft, changeLabels] = useState(labels)
+  const [centerDraft, changeCenter] = useState(centeredLabels)
   const [extras, setExtras] = useState(false)
   const limit = o.sideSwitch ?? defaultSideSwitch
   const vertical = o.verticalSwitch ?? defaultVerticalSwitch
@@ -557,6 +562,7 @@ export function Settings({
 
   const dirty =
     labelDraft !== labels ||
+    centerDraft !== centeredLabels ||
     o.strategy !== opts.strategy ||
     !!o.brackets !== !!opts.brackets ||
     !!o.ghosts !== !!opts.ghosts ||
@@ -736,6 +742,10 @@ export function Settings({
               />
               Show foot labels on notes
             </label>
+            <label>
+              <input type="checkbox" checked={centerDraft} disabled={!labelDraft} onChange={(e) => changeCenter(e.target.checked)} />
+              Center foot labels on arrows
+            </label>
           </div>
           <div className="setting">
             <label>
@@ -760,6 +770,7 @@ export function Settings({
           className="primary"
           onClick={() => {
             setLabels(labelDraft)
+            setCenteredLabels(centerDraft)
             save(o)
           }}
         >

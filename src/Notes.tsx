@@ -95,8 +95,8 @@ export const NoteDefs = memo(function NoteDefs() {
     </svg>
   )
 })
-type Props = { lane: number; beat?: number; cue?: Hit['cue']; tone?: number; size?: number; foot?: Foot }
-export function NoteMark({ lane, beat = 0, tone, cue, size = 56, foot }: Props) {
+type Props = { lane: number; beat?: number; cue?: Hit['cue']; tone?: number; size?: number; foot?: Foot; centered?: boolean }
+export function NoteMark({ lane, beat = 0, tone, cue, size = 56, foot, centered = false }: Props) {
   return (
     <g transform={'scale(' + size / 64 + ')'} data-cue={cue}>
       {cue && (
@@ -113,9 +113,9 @@ export function NoteMark({ lane, beat = 0, tone, cue, size = 56, foot }: Props) 
         transform={'rotate(' + [-90, 180, 0, 90][lane] + ')'}
       />
       {foot && (
-        <g transform="translate(23 23)">
-          <circle r="13" fill={feet[foot]} stroke="#0c0c17" strokeWidth="2" />
-          <text textAnchor="middle" fontSize="18" fontWeight="900" fill="#11121e" y="6.5">
+        <g transform={centered ? 'translate(0 0)' : 'translate(23 23)'}>
+          <circle r="15" fill={feet[foot]} stroke="#0c0c17" strokeWidth="2" />
+          <text textAnchor="middle" fontSize="21" fontWeight="900" fill="#11121e" y="7.5">
             {foot}
           </text>
         </g>
