@@ -12,6 +12,7 @@ const BATCH_PREFIXES = [
   ...Array.from({ length: 4 }, (_, index) => `DDR-A-batch-${String(index + 2).padStart(2, '0')}/`),
   ...Array.from({ length: 5 }, (_, index) => `DDR-A20-batch-${String(index + 1).padStart(2, '0')}/`),
   ...Array.from({ length: 2 }, (_, index) => `DDR-A20-plus-batch-${String(index + 1).padStart(2, '0')}/`),
+  ...Array.from({ length: 4 }, (_, index) => `DDR-World-batch-${String(index + 1).padStart(2, '0')}/`),
 ]
 
 async function getObject(env, key, range) {
