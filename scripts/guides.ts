@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, statSync, copyFileSync } from 'node:fs'
 import type { Chart } from '../src/chart'
 import { decodeGuide } from '../src/guides'
 import community from '../community.json'
@@ -21,14 +21,15 @@ for (const { id, name, seed } of community as { id: string; name: string; seed: 
   decodeGuide(seed, id)
 }
 
-// Ship chart data, but keep large song media in R2.
+// Ship artwork and chart data; song audio remains in R2.
 mkdirSync('dist/guides', { recursive: true })
 for (const pack of packs) {
   for (const suffix of ['-cover.png', '-background.png', '-music.ogg']) {
     const file = pack + suffix
     if (!statSync(dir + '/' + file).size) throw Error('Missing media for ' + pack)
+    if (suffix.endsWith('.png')) copyFileSync(dir + '/' + file, 'dist/guides/' + file)
   }
 }
 writeFileSync('dist/guides/catalog.json', JSON.stringify(charts))
 writeFileSync('dist/guides/index.json', JSON.stringify(community))
-console.log('Packaged ' + charts.length + ' charts; media for ' + packs.size + ' songs stays in R2')
+console.log('Packaged ' + charts.length + ' charts and artwork for ' + packs.size + ' songs; audio stays in R2')
