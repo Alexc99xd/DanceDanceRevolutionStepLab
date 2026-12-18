@@ -11,9 +11,30 @@
     <link rel="canonical" href="https://nobore.dev/steplab/" />
     <link rel="icon" href="./mark.svg" />
     <title>StepLab · DDR footwork trainer</title>
+    <style>
+      .loading-shell{max-width:1420px;margin:auto;padding:0 28px;color:#f6f5ff;font-family:Inter,system-ui,sans-serif}
+      .loading-header{height:76px;border-bottom:1px solid #2d2d3c;display:flex;align-items:center;justify-content:space-between;gap:24px}
+      .loading-brand{font-weight:800;font-size:23px;letter-spacing:-.04em}.loading-brand span{color:#b7a0ff;margin-right:10px}
+      .loading-nav{display:flex;gap:12px}.loading-line,.loading-box{background:linear-gradient(100deg,#20212d 20%,#2b2c3b 40%,#20212d 60%);background-size:200% 100%;animation:loading-shimmer 1.8s ease-in-out infinite;border-radius:8px}
+      .loading-nav .loading-line{width:88px;height:14px}.loading-hero{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;padding-top:60px}
+      .loading-copy .loading-line{height:17px;margin-bottom:16px;max-width:520px}.loading-copy .loading-title{height:58px;width:80%;max-width:500px}.loading-copy .loading-short{width:58%}.loading-copy .loading-button{height:50px;width:180px;margin-top:32px;border-radius:12px}
+      .loading-box{height:435px;border:1px solid #303244;border-radius:20px}.loading-label{color:#a7abc3;font-size:14px;margin-top:24px}.loading-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:70px}.loading-cards .loading-box{height:170px;border-radius:16px}
+      .loading-seo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      @keyframes loading-shimmer{to{background-position:-200% 0}}
+      @media(max-width:800px){.loading-shell{padding:0 20px}.loading-header{height:64px}.loading-nav .loading-line{width:45px}.loading-nav .loading-line:nth-child(n+3){display:none}.loading-hero{grid-template-columns:1fr;gap:28px;padding-top:38px}.loading-copy .loading-title{height:42px}.loading-box{height:300px}.loading-cards{grid-template-columns:1fr;margin-top:40px}.loading-cards .loading-box{height:115px}}
+      @media(prefers-reduced-motion:reduce){.loading-line,.loading-box{animation:none}}
+    </style>
   </head>
   <body style="margin: 0; background: #0c0d12">
-    <div id="root"><main><h1>StepLab: DDR footwork and chart practice</h1><p>Explore Dance Dance Revolution Singles charts, follow suggested left and right footwork, and practice crossovers, jumps and holds. Slow down songs, loop measures, and learn with pad and bar views.</p></main></div>
+    <div id="root">
+      <div class="loading-shell" role="status" aria-live="polite" aria-label="Loading StepLab and its chart library">
+        <div class="loading-header"><div class="loading-brand"><span>◆</span>StepLab</div><div class="loading-nav" aria-hidden="true"><div class="loading-line"></div><div class="loading-line"></div><div class="loading-line"></div><div class="loading-line"></div></div></div>
+        <div class="loading-hero" aria-hidden="true"><div class="loading-copy"><div class="loading-line loading-short"></div><div class="loading-line loading-title"></div><div class="loading-line loading-title loading-short"></div><div class="loading-line"></div><div class="loading-line"></div><div class="loading-line loading-short"></div><div class="loading-line loading-button"></div></div><div class="loading-box"></div></div>
+        <p class="loading-label">Loading charts and practice tools…</p>
+        <div class="loading-cards" aria-hidden="true"><div class="loading-box"></div><div class="loading-box"></div><div class="loading-box"></div></div>
+      </div>
+      <div class="loading-seo"><h1>StepLab: DDR footwork and chart practice</h1><p>Explore Dance Dance Revolution Singles charts, follow suggested left and right footwork, and practice crossovers, jumps and holds. Slow down songs, loop measures, and learn with pad and bar views.</p></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
