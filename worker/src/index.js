@@ -10,6 +10,7 @@ const PUBLIC_MEDIA_FILE = /^pack-[a-z0-9]+-(?:cover|background)\.png$|^pack-[a-z
 const BATCH_PREFIXES = [
   ...Array.from({ length: 8 }, (_, index) => `batch-${index + 1}/`),
   ...Array.from({ length: 4 }, (_, index) => `DDR-A-batch-${String(index + 2).padStart(2, '0')}/`),
+  ...Array.from({ length: 5 }, (_, index) => `DDR-A20-batch-${String(index + 1).padStart(2, '0')}/`),
 ]
 
 async function getObject(env, key, range) {
