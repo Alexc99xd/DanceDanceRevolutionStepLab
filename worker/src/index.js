@@ -5,13 +5,25 @@ const ORIGINS = new Set([
   'http://127.0.0.1:5173',
 ])
 
-// Pilot allowlist. Expand after the next batch of packs has been uploaded.
-const PUBLIC_PACK_FILES = new Set([
-  'pack-endymion.json',
-  'pack-endymion-cover.png',
-  'pack-endymion-background.png',
-  'pack-endymion-music.ogg',
-])
+// Serve song media only. The bucket remains private and this Worker is read only.
+const PUBLIC_MEDIA_FILE = /^pack-[a-z0-9]+-(?:cover|background)\.png$|^pack-[a-z0-9]+-music\.ogg$/
+const BATCH_PREFIXES = Array.from({ length: 8 }, (_, index) => `batch-${index + 1}/`)
+
+async function getObject(env, key, range) {
+  for (const candidate of [key, ...BATCH_PREFIXES.map((prefix) => prefix + key)]) {
+    const object = await env.SONGS.get(candidate, range ? { range } : undefined)
+    if (object) return object
+  }
+  return null
+}
+
+async function headObject(env, key) {
+  for (const candidate of [key, ...BATCH_PREFIXES.map((prefix) => prefix + key)]) {
+    const object = await env.SONGS.head(candidate)
+    if (object) return object
+  }
+  return null
+}
 
 export default {
   async fetch(request, env) {
@@ -33,18 +45,18 @@ export default {
     }
 
     const key = new URL(request.url).pathname.slice(1)
-    if (!PUBLIC_PACK_FILES.has(key)) return new Response('Not found', { status: 404, headers })
+    if (!PUBLIC_MEDIA_FILE.test(key)) return new Response('Not found', { status: 404, headers })
 
     const rangeHeaders = request.headers.has('If-Range') ? undefined : request.headers
     let object
     try {
       object =
         request.method === 'HEAD'
-          ? await env.SONGS.head(key)
-          : await env.SONGS.get(key, { range: rangeHeaders })
+          ? await headObject(env, key)
+          : await getObject(env, key, rangeHeaders)
     } catch (error) {
       if (error instanceof Error && error.message.endsWith('(10039)')) {
-        const head = await env.SONGS.head(key)
+        const head = await headObject(env, key)
         if (!head) return new Response('Not found', { status: 404, headers })
         headers.set('Content-Range', `bytes */${head.size}`)
         return new Response('Range not satisfiable', { status: 416, headers })
