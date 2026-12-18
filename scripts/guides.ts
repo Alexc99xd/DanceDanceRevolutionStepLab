@@ -24,10 +24,10 @@ for (const { id, name, seed } of community as { id: string; name: string; seed: 
 // Ship artwork and chart data; song audio remains in R2.
 mkdirSync('dist/guides', { recursive: true })
 for (const pack of packs) {
-  for (const suffix of ['-cover.png', '-background.png', '-music.ogg']) {
+  for (const suffix of ['-cover.png', '-background.png']) {
     const file = pack + suffix
     if (!statSync(dir + '/' + file).size) throw Error('Missing media for ' + pack)
-    if (suffix.endsWith('.png')) copyFileSync(dir + '/' + file, 'dist/guides/' + file)
+    copyFileSync(dir + '/' + file, 'dist/guides/' + file)
   }
 }
 writeFileSync('dist/guides/catalog.json', JSON.stringify(charts))
